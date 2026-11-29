@@ -673,7 +673,7 @@ function engTab(d, today) {
   return h;
 }
 // ---------- 朝と夜のルーティン（2026-11-29〜 22時に寝て5時に起きる） ----------
-// 朝はチェックする一覧。夜は21時から画面を閉じるので時刻の一覧だけにして、消灯できたかは翌朝の最初の項目でチェックする。
+// 朝はチェックする一覧。夜は21時から画面を閉じるので21:00までの項目だけチェックし、消灯できたかは翌朝の最初の項目でチェックする。
 // ラン・ケトルベルは健康タブと同じ ID（train:…）を使い、OET・英語は英語タブでチェックする（ここでは id:null の案内だけ）。
 // rt:… の ID は start() の後片づけで残すため routineIds() にも必ず出す（純粋関数）
 function morningItems(training, today) {
@@ -700,19 +700,24 @@ function morningItems(training, today) {
   return a;
 }
 function routineIds(training, today) {
-  return morningItems(training, today).filter(x => x.id && x.id.indexOf('rt:') === 0).map(x => x.id);
+  return morningItems(training, today).concat(nightItems(today)).filter(x => x.id && x.id.indexOf('rt:') === 0).map(x => x.id);
 }
+// 4つ目はチェックの ID の末尾。21時から画面を閉じるので、チェックは21:00までの項目だけ（2026-11-29 本人選択）。
+// 21時より後は翌朝の「22:00に消灯できた」でふり返る
 const NIGHT_ROUTINE = [
-  ['14:00', 'カフェインはここまで', ''],
-  ['19:00', '筋トレを終える', ''],
-  ['19:30', '夕食', '遅くても20:00まで'],
-  ['20:30', '入浴 → お風呂上がりのストレッチ 🧘', '明日の3つがリマインダーで届く'],
-  ['21:00', '画面を閉じる・ギリシャヨーグルト＋ナッツ', 'iPhoneの「睡眠」集中モード'],
-  ['21:10', '明日の準備', '朝食の用意・プロテインとサプリ・服とカバン・洗い物'],
-  ['21:25', 'シャクティマット 15分', 'スマホなし・ゆっくり息をする'],
-  ['21:40', '布団へ', '紙の本・照明を暗く'],
-  ['22:00', '消灯', ''],
+  ['14:00', 'カフェインはここまで', '', 'caffeine'],
+  ['19:00', '筋トレを終える', '', 'gymend'],
+  ['19:30', '夕食', '遅くても20:00まで', 'dinner'],
+  ['20:30', '入浴 → お風呂上がりのストレッチ 🧘', '明日の3つがリマインダーで届く', 'bath'],
+  ['21:00', '画面を閉じる・ギリシャヨーグルト＋ナッツ', 'チェックしたらスマホを置く・iPhoneの「睡眠」集中モード', 'yogurt'],
+  ['21:10', '明日の準備', '朝食の用意・プロテインとサプリ・服とカバン・洗い物', null],
+  ['21:25', 'シャクティマット 15分', 'スマホなし・ゆっくり息をする', null],
+  ['21:40', '布団へ', '紙の本・照明を暗く', null],
+  ['22:00', '消灯', '翌朝「22:00に消灯できた」でチェック', null],
 ];
+function nightItems(today) {
+  return NIGHT_ROUTINE.map(r => ({ id: r[3] ? 'rt:' + today + ':' + r[3] : null, time: r[0], name: r[1], note: r[2] }));
+}
 // 毎夕 daily-home-refresh が選ぶ「明日の3つ」（next3.json）。date の日の分だけ出す（純粋関数）
 function next3Block(n3, date, label) {
   const items = (n3 && n3.date === date && Array.isArray(n3.items)) ? n3.items.filter(x => x && x.text).slice(0, 3) : [];
@@ -735,19 +740,24 @@ function morningSec(d, today, open) {
   return open ? sec('☀️ 朝のルーティン', n, inner) : fold('☀️ 朝のルーティン', n, inner);
 }
 function nightSec(d, today, open) {
-  const inner = '<ul>' + NIGHT_ROUTINE.map(r => rtRow({ id: null, time: r[0], name: r[1], note: r[2] })).join('') + '</ul>' +
+  const it = nightItems(today);
+  const ck = it.filter(x => x.id);
+  const inner = '<ul>' + it.map(rtRow).join('') + '</ul>' +
     next3Block(d.next3, addDays(today, 1), '明日の3つ（' + md(addDays(today, 1)) + '・' + wd(addDays(today, 1)) + '）');
-  return open ? sec('🌙 夜のルーティン', '22:00 消灯', inner) : fold('🌙 夜のルーティン', '22:00 消灯', inner);
+  const n = '済 ' + ck.filter(x => S.checks[x.id]).length + '/' + ck.length + '・22:00 消灯';
+  return open ? sec('🌙 夜のルーティン', n, inner) : fold('🌙 夜のルーティン', n, inner);
 }
 // 東京時間の「時」。12時より前は朝の欄を開き、後は夜の欄を開く（並びは朝が先）（純粋関数）
 function jstHour(now) {
   const d = now || new Date();
   return new Date(d.getTime() + (9 * 60 + d.getTimezoneOffset()) * 60000).getHours();
 }
-// ルーティンタブのバッジ：午前中だけ、朝のチェックの残り数（純粋関数）
+// ルーティンタブのバッジ：開いている欄のチェックの残り数（純粋関数）
 function routineLeft(d, checks, today, hour) {
-  if (hour >= 12) return 0;
-  return morningItems(d && d.training, today).filter(x => x.id && !checks[x.id]).length;
+  // 午前は朝の残り、12時からは夜（21時までの項目）の残り。22時以降は出さない
+  if (hour >= 22) return 0;
+  const it = hour < 12 ? morningItems(d && d.training, today) : nightItems(today);
+  return it.filter(x => x.id && !checks[x.id]).length;
 }
 function sleepSecs(d, today, hour) {
   // 並びはいつも朝 → 夜（2026-11-29 本人指定）。開いておく欄だけ時間で替える

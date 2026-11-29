@@ -271,9 +271,9 @@ function doneBody(ids, data) {
   return ids.map(x => /^[0-9a-f]{10}$/.test(x) ? 'id:' + x : (mailHid(data, x) ? 'mail:' + mailHid(data, x) : ''))
     .filter(Boolean).join('\n');
 }
-// 毎日の英語の記録を Mac へ送る行。公開 issue なので「e:日付:5桁の0/1」（ENG_DAILY の順に済=1）だけ（純粋関数）
+// 毎日の英語の記録を Mac へ送る行。公開 issue なので「e:日付:5桁の0/1」（ENG_SCORED の順に済=1）だけ（純粋関数）
 function engMask(checks, date) {
-  return ENG_DAILY.map(r => checks['eng:' + date + ':' + r[0]] ? '1' : '0').join('');
+  return ENG_SCORED.map(r => checks['eng:' + date + ':' + r[0]] ? '1' : '0').join('');
 }
 function engBody(engOut) {
   return Object.keys(engOut || {}).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && /^[01]{5}$/.test(engOut[d])).sort()
@@ -616,7 +616,7 @@ function tabNav(tab, d, today) {
   return '<nav class="tabbar">' + btn('home', '🏠', 'ホーム', 0) + btn('routine', '⏰', 'ルーティン', routineLeft(d, S.checks, today, jstHour())) + btn('eng', '🇬🇧', '英語', engLeft(d, S.checks, today)) + btn('health', '🏃', '健康', trainLeft(d, S.checks, today)) + btn('invest', '📈', '投資', fresh) + '</nav>';
 }
 // ---------- 英語タブ ----------
-// 毎日の英語ルーティン（毎日同じ5つ）。チェックはこの端末だけに残る（純粋関数）
+// 毎日の英語ルーティン（毎日同じ6つ。点数に入るのは ENG_SCORED の5つ）。チェックはこの端末だけに残る（純粋関数）
 // アプリへのリンクは置かない：iPhoneではリンクからホーム画面のアプリを開けず、記録が別になるSafari側で開いてしまうため
 const ENG_DAILY = [
   ['shunkan', 'Abceed 瞬間英作文', '通勤の行き'],
@@ -624,12 +624,15 @@ const ENG_DAILY = [
   ['reading', 'OET Reading', '通勤ドリル'],
   ['speaking', 'OET Speaking', '今日の5フレーズ'],
   ['listening', 'OET Listening', '通勤リスニング'],
+  ['distinction', 'Distinction', '単語帳 1日10語', 'noscore'],
 ];
+// 週の点数（engMask の5桁）に入れるのは先頭の5つだけ。Distinction は点数に入れない（2026-11-29 本人指定）
+const ENG_SCORED = ENG_DAILY.filter(r => r[3] !== 'noscore');
 function engRoutine(today) {
   return ENG_DAILY.map(r => ({ id: 'eng:' + today + ':' + r[0], name: r[1], note: r[2] }));
 }
 // カレンダーに「ははOET」がある日は Speaking 練習の日。毎日の英語にその日だけ1つ足す（純粋関数、2026-11-18）
-// 週の点数の5桁（engMask）には入れない。start() の後片づけでも残すこと
+// 週の点数の桁（engMask）には入れない。start() の後片づけでも残すこと
 function engExtra(d, today) {
   const ev = ((d && d.calendar && d.calendar.events) || []).find(e => e.date === today && /ははOET/.test(e.title || ''));
   return ev ? [{ id: 'eng:' + today + ':haha', name: '🗣 Speaking 練習', note: 'ははOET' + (ev.time ? ' ' + ev.time + '〜' : '') }] : [];

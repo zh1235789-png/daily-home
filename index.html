@@ -739,7 +739,7 @@ function nightSec(d, today, open) {
     next3Block(d.next3, addDays(today, 1), '明日の3つ（' + md(addDays(today, 1)) + '・' + wd(addDays(today, 1)) + '）');
   return open ? sec('🌙 夜のルーティン', '22:00 消灯', inner) : fold('🌙 夜のルーティン', '22:00 消灯', inner);
 }
-// 東京時間の「時」。12時より前は朝の欄を開き、後は夜の欄を開く（純粋関数）
+// 東京時間の「時」。12時より前は朝の欄を開き、後は夜の欄を開く（並びは朝が先）（純粋関数）
 function jstHour(now) {
   const d = now || new Date();
   return new Date(d.getTime() + (9 * 60 + d.getTimezoneOffset()) * 60000).getHours();
@@ -750,7 +750,8 @@ function routineLeft(d, checks, today, hour) {
   return morningItems(d && d.training, today).filter(x => x.id && !checks[x.id]).length;
 }
 function sleepSecs(d, today, hour) {
-  return hour < 12 ? morningSec(d, today, true) + nightSec(d, today, false) : nightSec(d, today, true) + morningSec(d, today, false);
+  // 並びはいつも朝 → 夜（2026-11-29 本人指定）。開いておく欄だけ時間で替える
+  return morningSec(d, today, hour < 12) + nightSec(d, today, hour >= 12);
 }
 // ---------- 健康タブ ----------
 // 今日のラン・筋トレのチェック項目の ID（ランが「なし」の日は筋トレだけ。月・木はウォーキング＋KB。休みの日は空）（純粋関数）

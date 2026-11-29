@@ -43,14 +43,17 @@ test('同期の対象に rt: を入れる', () => {
   assert.ok(!app.syncable('rt:2026-12-01:Mat', { hub: {} }));
 });
 
-test('朝は朝の欄を開き、夜は夜の欄を開く。明日の3つは日付が合うときだけ', () => {
+test('並びはいつも朝が先。朝は朝の欄を開き、夜は夜の欄を開く。明日の3つは日付が合うときだけ', () => {
   const app = loadApp({ today: '2026-12-01T05:00:00+09:00' });
   const d = { training, next3: { date: '2026-12-02', items: [{ text: 'A<b>', why: 'x' }, { text: 'B' }, { text: 'C' }, { text: 'D' }] } };
   const am = app.sleepSecs(d, '2026-12-01', 5);
   assert.ok(am.indexOf('☀️ 朝のルーティン') < am.indexOf('🌙 夜のルーティン'));
   assert.match(am, /<details><summary><h2>🌙/);
   const pm = app.sleepSecs(d, '2026-12-01', 20);
-  assert.ok(pm.indexOf('🌙 夜のルーティン') < pm.indexOf('☀️ 朝のルーティン'));
+  // 並びはいつも朝が先。午後は朝を畳んで夜を開く
+  assert.ok(pm.indexOf('☀️ 朝のルーティン') < pm.indexOf('🌙 夜のルーティン'));
+  assert.match(pm, /<details><summary><h2>☀️/);
+  assert.match(pm, /<section class=""><h2>🌙 夜のルーティン/);
   assert.match(pm, /明日の3つ（12\/2・水）/);
   assert.match(pm, /A&lt;b&gt;/);
   assert.doesNotMatch(pm, /<b>D<\/b>/);

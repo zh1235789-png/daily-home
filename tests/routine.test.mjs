@@ -72,3 +72,12 @@ test('東京時間の時', () => {
   assert.equal(app.jstHour(new Date('2026-11-30T20:30:00Z')), 5);
   assert.equal(app.jstHour(new Date('2026-12-01T11:00:00Z')), 20);
 });
+
+test('ルーティンは専用のタブ（ホームの次）。バッジは午前中だけ朝の残り数', () => {
+  const app = loadApp({ today: '2026-12-02T05:00:00+09:00' });
+  const nav = app.tabNav('routine', { training }, '2026-12-02');
+  assert.ok(nav.indexOf('data-tab="home"') < nav.indexOf('data-tab="routine"') && nav.indexOf('data-tab="routine"') < nav.indexOf('data-tab="eng"'));
+  assert.match(nav, /class="tb sel" data-act="tab" data-tab="routine"/);
+  assert.equal(app.routineLeft({ training }, { 'rt:2026-12-02:wake': '2026-12-02' }, '2026-12-02', 6), 7);
+  assert.equal(app.routineLeft({ training }, {}, '2026-12-02', 13), 0);
+});

@@ -194,7 +194,7 @@ button.ghost { background: var(--chip); color: var(--ink); font-weight: 400; }
 'use strict';
 const KEY = 'dh.v1';
 const WD = ['日', '月', '火', '水', '木', '金', '土'];
-const TABS = ['home', 'eng', 'health', 'invest'];
+const TABS = ['home', 'routine', 'eng', 'health', 'invest'];
 let DATA = null;
 let S = loadState();
 
@@ -395,6 +395,8 @@ function render() {
 
   if (S.tab === 'invest') {
     h += investTab(d, today);
+  } else if (S.tab === 'routine') {
+    h += sleepSecs(d, today, jstHour());
   } else if (S.tab === 'eng') {
     h += engTab(d, today);
   } else if (S.tab === 'health') {
@@ -406,8 +408,6 @@ function render() {
     '<span class="pill">今週 ' + c.week.length + '</span>' +
     '<span class="pill' + (mailOpen.length ? ' amber' : '') + '">メール ' + mailOpen.length + '</span>' +
     (routineList(d, today).length ? '<span class="pill acc">🤖 自動作業 ' + routineList(d, today).length + '</span>' : '') + '</div>';
-
-  h += sleepSecs(d, today, jstHour());
 
   if (c.overdue.length) h += sec('⚠️ 期限切れ', c.overdue.length, '<ul>' + c.overdue.map(it => taskLi(it, today)).join('') + '</ul>', 'red');
 
@@ -613,7 +613,7 @@ function tabNav(tab, d, today) {
   const fresh = d && d.stocks ? stockGroups(d.stocks, today).fresh.length + (vixFresh(d.stocks.vix, today) ? 1 : 0) : 0;
   const btn = (key, ic, label, badge) => '<button type="button" class="tb' + (tab === key ? ' sel' : '') + '" data-act="tab" data-tab="' + key + '" aria-pressed="' + (tab === key) + '">' +
     '<span class="ic">' + ic + '</span>' + label + (badge ? '<span class="badge">' + badge + '</span>' : '') + '</button>';
-  return '<nav class="tabbar">' + btn('home', '🏠', 'ホーム', 0) + btn('eng', '🇬🇧', '英語', engLeft(d, S.checks, today)) + btn('health', '🏃', '健康', trainLeft(d, S.checks, today)) + btn('invest', '📈', '投資', fresh) + '</nav>';
+  return '<nav class="tabbar">' + btn('home', '🏠', 'ホーム', 0) + btn('routine', '⏰', 'ルーティン', routineLeft(d, S.checks, today, jstHour())) + btn('eng', '🇬🇧', '英語', engLeft(d, S.checks, today)) + btn('health', '🏃', '健康', trainLeft(d, S.checks, today)) + btn('invest', '📈', '投資', fresh) + '</nav>';
 }
 // ---------- 英語タブ ----------
 // 毎日の英語ルーティン（毎日同じ5つ）。チェックはこの端末だけに残る（純粋関数）
@@ -740,6 +740,11 @@ function nightSec(d, today, open) {
 function jstHour(now) {
   const d = now || new Date();
   return new Date(d.getTime() + (9 * 60 + d.getTimezoneOffset()) * 60000).getHours();
+}
+// ルーティンタブのバッジ：午前中だけ、朝のチェックの残り数（純粋関数）
+function routineLeft(d, checks, today, hour) {
+  if (hour >= 12) return 0;
+  return morningItems(d && d.training, today).filter(x => x.id && !checks[x.id]).length;
 }
 function sleepSecs(d, today, hour) {
   return hour < 12 ? morningSec(d, today, true) + nightSec(d, today, false) : nightSec(d, today, true) + morningSec(d, today, false);

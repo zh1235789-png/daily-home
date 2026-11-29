@@ -5,7 +5,7 @@
   {"updated": "...", "date": "明日 YYYY-MM-DD", "items": [{"text": "...", "why": "..."}]}（優先度順に3つ）
 - next3.json が明日の分でなければ（夕方の回が失敗した等）、Claude を呼ばずに
   タスクハブとカレンダーから決まった順で選び直す（期限切れ → 明日が期限 → 明日の⏰予定 → 🔥今週の期限が近い順 → 明日の予定）
-- 前の晩の「明日の3つ」で残っているものは完了にしてから足す（リストが溜まらないように）
+- 前の晩に送った「🌙 明日の3つ…」で残っているものだけ完了にしてから足す（リストが溜まらないように。手で足した項目は残す）
 - refresh_listener.sh が20:30を過ぎたら1日1回呼ぶ。失敗したら非0で終わり、リスナーが30分後に再試行する
 
   next3.py            # 送る
@@ -106,7 +106,8 @@ on run argv
   set ln to item 3 of argv
   tell application "Reminders"
     if not (exists list ln) then make new list with properties {name:ln}
-    set completed of (every reminder of list ln whose completed is false) to true
+    -- 前の晩に送った分だけ完了にする（本人が手で足した項目は残す）
+    set completed of (every reminder of list ln whose completed is false and name starts with "🌙 明日の3つ") to true
     make new reminder at end of list ln with properties {name:ttl, body:bd, remind me date:((current date) + 60)}
   end tell
 end run'''

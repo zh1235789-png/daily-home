@@ -473,6 +473,11 @@ def load_json(path, default):
         return default
 
 
+def load_next3(path):
+    from next3 import load
+    return load(path)
+
+
 def load_sync(path):
     from sync_checks import published
     raw = load_json(path, {})
@@ -497,6 +502,8 @@ def build(today=None):
         "stocks": load_stocks(CONF / "stocks.json"),
         "picks": load_picks(CONF / "picks.json"),
         "sales": load_sales(CONF / "sale.json"),
+        # 明日の3つ（毎夕の daily-home-refresh が選ぶ。20:30に build/next3.py がリマインダーへ送る）
+        "next3": load_next3(CONF / "next3.json"),
         # 英語・OET・ラン筋トレ・抱負のチェック（端末間で揃える。build/sync_checks.py が書く）
         "sync": load_sync(CONF / "checks_sync.json"),
     }

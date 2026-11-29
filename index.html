@@ -57,6 +57,10 @@ input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; a
 .done .txt { text-decoration: line-through; color: var(--sub); }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; font-size: 12px; color: var(--sub); }
 .due { font-weight: 600; }
+li.rt .tm { width: 38px; flex: none; color: var(--sub); font-size: 13px; padding-top: 2px; font-variant-numeric: tabular-nums; }
+li.rt .nock { width: 20px; flex: none; }
+ol.n3 { margin: 0 0 8px; padding-left: 22px; }
+ol.n3 li { padding: 3px 0; }
 .due.red { color: var(--red); }
 .due.amber { color: var(--amber); }
 a { color: var(--accent); text-decoration: none; }
@@ -289,7 +293,7 @@ function hubIds(data) {
 // checks_sync.json に残し、暗号化データ（DATA.sync = {ID: [0/1, issue番号]}）で全端末へ配る。
 // S.sync[ID] は 0=まだ送っていない、n=issue n で送った。配られた番号が自分の番号以上なら、それを採る。
 // 公開 issue に載るので、ID は日付つきの決まった形か、ハッシュ（10桁）だけに限る。
-const SYNC_RE = /^(?:(?:eng|train):\d{4}-\d{2}-\d{2}:[a-z]+|goal:[0-9a-f]{10}|[0-9a-f]{10})$/;
+const SYNC_RE = /^(?:(?:eng|train|rt):\d{4}-\d{2}-\d{2}:[a-z]+|goal:[0-9a-f]{10}|[0-9a-f]{10})$/;
 function syncable(id, data) { return SYNC_RE.test(id) && !hubIds(data).has(id); }
 function syncBody(sync, checks) {
   return Object.keys(sync || {}).filter(id => sync[id] === 0 && SYNC_RE.test(id)).sort()
@@ -402,6 +406,8 @@ function render() {
     '<span class="pill">今週 ' + c.week.length + '</span>' +
     '<span class="pill' + (mailOpen.length ? ' amber' : '') + '">メール ' + mailOpen.length + '</span>' +
     (routineList(d, today).length ? '<span class="pill acc">🤖 自動作業 ' + routineList(d, today).length + '</span>' : '') + '</div>';
+
+  h += sleepSecs(d, today, jstHour());
 
   if (c.overdue.length) h += sec('⚠️ 期限切れ', c.overdue.length, '<ul>' + c.overdue.map(it => taskLi(it, today)).join('') + '</ul>', 'red');
 
@@ -662,6 +668,81 @@ function engTab(d, today) {
   h += d.oet ? oetSec(d.oet, today) : sec('🎧 OET', null, '<p class="empty">今日のOETノートがまだありません（毎朝4:45に作成）</p>');
   h += sec('🎯 OET 目標', null, '<p class="lead">受験 <b>2027年1〜2月</b>（未申込）／必要スコア L350・R360・W350・S360</p>');
   return h;
+}
+// ---------- 朝と夜のルーティン（2026-11-29〜 22時に寝て5時に起きる） ----------
+// 朝はチェックする一覧。夜は21時から画面を閉じるので時刻の一覧だけにして、消灯できたかは翌朝の最初の項目でチェックする。
+// ラン・ケトルベルは健康タブと同じ ID（train:…）を使い、OET・英語は英語タブでチェックする（ここでは id:null の案内だけ）。
+// rt:… の ID は start() の後片づけで残すため routineIds() にも必ず出す（純粋関数）
+function morningItems(training, today) {
+  const slot = trainingFor(training, today);
+  const run = !!(slot && !/^なし/.test(slot.run || ''));
+  const r = (k, time, name, note) => ({ id: 'rt:' + today + ':' + k, time: time, name: name, note: note || '' });
+  const a = [
+    r('sleep', '昨夜', '22:00に消灯できた', '起きたら昨夜をふり返ってチェック'),
+    r('wake', '5:00', 'トイレ → 洗顔 → 体重測定', 'HealthTracker'),
+    r('drink', '5:10', '白湯 → コーヒーを淹れる'),
+    r('mat', '5:15', 'シャクティマット＋OET Reading', '通勤ドリルのB/Cを15分（水・土の模試は机で）'),
+    { id: null, time: '5:30', name: '📌 今日のOETの残り', note: (run ? '6:00まで' : '6:25まで') + '・英語タブでチェック' },
+  ];
+  if (run) {
+    a.push({ id: 'train:' + today + ':run', time: '6:00', name: 'ラン前のストレッチ → ラン', note: slot.runShort || '' });
+    if (slot.kb) a.push({ id: 'train:' + today + ':kb', time: '6:40', name: 'ケトルベル', note: '時間が無い日は帰ってから' });
+    a.push(r('cool', slot.kb ? '6:55' : '6:40', 'ラン後のストレッチ → シャワー'));
+    a.push(r('meal', '7:15', '朝食', '前の夜に用意したもの'));
+  } else {
+    a.push({ id: null, time: '6:25', name: '英語ルーティン', note: '英語タブでチェック' });
+    a.push(r('meal', '7:00', '朝食', '前の夜に用意したもの'));
+  }
+  a.push({ id: null, time: '7:50', name: '家を出る', note: '仕事の日' });
+  return a;
+}
+function routineIds(training, today) {
+  return morningItems(training, today).filter(x => x.id && x.id.indexOf('rt:') === 0).map(x => x.id);
+}
+const NIGHT_ROUTINE = [
+  ['14:00', 'カフェインはここまで', ''],
+  ['19:00', '筋トレを終える', ''],
+  ['19:30', '夕食', '遅くても20:00まで'],
+  ['20:30', '入浴 → お風呂上がりのストレッチ 🧘', '明日の3つがリマインダーで届く'],
+  ['21:00', '画面を閉じる・ギリシャヨーグルト＋ナッツ', 'iPhoneの「睡眠」集中モード'],
+  ['21:10', '明日の準備', '朝食の用意・プロテインとサプリ・服とカバン・洗い物'],
+  ['21:25', 'シャクティマット 15分', 'スマホなし・ゆっくり息をする'],
+  ['21:40', '布団へ', '紙の本・照明を暗く'],
+  ['22:00', '消灯', ''],
+];
+// 毎夕 daily-home-refresh が選ぶ「明日の3つ」（next3.json）。date の日の分だけ出す（純粋関数）
+function next3Block(n3, date, label) {
+  const items = (n3 && n3.date === date && Array.isArray(n3.items)) ? n3.items.filter(x => x && x.text).slice(0, 3) : [];
+  if (!items.length) return '';
+  return '<div class="day today">' + esc(label) + '</div><ol class="n3">' + items.map(x =>
+    '<li><b>' + esc(x.text) + '</b>' + (x.why ? '<div class="tags"><span>' + esc(x.why) + '</span></div>' : '') + '</li>').join('') + '</ol>';
+}
+function rtRow(x) {
+  const checked = !!(x.id && S.checks[x.id]);
+  return '<li class="task rt' + (checked ? ' done' : '') + '">' +
+    (x.id ? '<input type="checkbox" data-id="' + esc(x.id) + '"' + (checked ? ' checked' : '') + ' aria-label="完了">' : '<span class="nock"></span>') +
+    '<span class="tm">' + esc(x.time) + '</span><div class="body"><div class="txt">' + (x.id ? '<b>' + esc(x.name) + '</b>' : esc(x.name)) + '</div>' +
+    (x.note ? '<div class="tags"><span>' + esc(x.note) + '</span></div>' : '') + '</div></li>';
+}
+function morningSec(d, today, open) {
+  const it = morningItems(d.training, today);
+  const ck = it.filter(x => x.id);
+  const inner = next3Block(d.next3, today, '今日やる3つ（昨夜20:30に届いたもの）') + '<ul>' + it.map(rtRow).join('') + '</ul>';
+  const n = '済 ' + ck.filter(x => S.checks[x.id]).length + '/' + ck.length;
+  return open ? sec('☀️ 朝のルーティン', n, inner) : fold('☀️ 朝のルーティン', n, inner);
+}
+function nightSec(d, today, open) {
+  const inner = '<ul>' + NIGHT_ROUTINE.map(r => rtRow({ id: null, time: r[0], name: r[1], note: r[2] })).join('') + '</ul>' +
+    next3Block(d.next3, addDays(today, 1), '明日の3つ（' + md(addDays(today, 1)) + '・' + wd(addDays(today, 1)) + '）');
+  return open ? sec('🌙 夜のルーティン', '22:00 消灯', inner) : fold('🌙 夜のルーティン', '22:00 消灯', inner);
+}
+// 東京時間の「時」。12時より前は朝の欄を開き、後は夜の欄を開く（純粋関数）
+function jstHour(now) {
+  const d = now || new Date();
+  return new Date(d.getTime() + (9 * 60 + d.getTimezoneOffset()) * 60000).getHours();
+}
+function sleepSecs(d, today, hour) {
+  return hour < 12 ? morningSec(d, today, true) + nightSec(d, today, false) : nightSec(d, today, true) + morningSec(d, today, false);
 }
 // ---------- 健康タブ ----------
 // 今日のラン・筋トレのチェック項目の ID（ランが「なし」の日は筋トレだけ。月・木はウォーキング＋KB。休みの日は空）（純粋関数）
@@ -1121,6 +1202,7 @@ async function start() {
   engExtra(DATA, todayISO()).concat(engRoutine(todayISO())).forEach(r => live.add(r.id));
   ((DATA.goals && DATA.goals.items) || []).forEach(g => live.add(g.id));
   trainIds(DATA.training, todayISO()).forEach(id => live.add(id));
+  routineIds(DATA.training, todayISO()).forEach(id => live.add(id));
   ((DATA.gmail && DATA.gmail.items) || []).forEach(m => live.add('mail:' + m.url));
   // ほかの端末で付けた・外したチェックを取り込む
   mergeSync(S, DATA.sync, todayISO());
@@ -1172,7 +1254,7 @@ function bind() {
     // 英語タブのバッジ（未完了数）を合わせる
     const nav = document.querySelector('.tabbar');
     if (nav) nav.outerHTML = tabNav(S.tab, DATA, todayISO());
-    if (id.indexOf('eng:') === 0 || id.indexOf('goal:') === 0) render(); // 「済 n/4」・抱負の残り数を合わせる
+    if (id.indexOf('eng:') === 0 || id.indexOf('goal:') === 0 || id.indexOf('rt:') === 0 || id.indexOf('train:') === 0) render(); // 「済 n/4」・抱負の残り数を合わせる
   });
   document.getElementById('shareBtn').addEventListener('click', async () => {
     const items = pendingReports(DATA, S.checks, S.sent);

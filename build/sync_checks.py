@@ -19,7 +19,7 @@ from pathlib import Path
 
 PATH = Path.home() / ".config/daily-home/checks_sync.json"
 # index.html の SYNC_RE と同じ形だけ受け取る（公開 issue なので任意の文字列は通さない）
-LINE = re.compile(r"^(\d+) k:((?:(?:eng|train):\d{4}-\d{2}-\d{2}:[a-z]+|goal:[0-9a-f]{10}|[0-9a-f]{10}))=([01])$")
+LINE = re.compile(r"^(\d+) k:((?:(?:eng|train|rt):\d{4}-\d{2}-\d{2}:[a-z]+|goal:[0-9a-f]{10}|[0-9a-f]{10}))=([01])$")
 KEEP_DAYS = 21
 
 

@@ -72,6 +72,16 @@ if [ "$now_hm" -ge 0630 ] && [ ! -e "$SK_STAMP" ] && [ -z "$(find "$SK_STAMP.fai
 fi
 find "$CONF" -maxdepth 1 -name 'stocks-*' -mtime +3 -delete 2>/dev/null
 
+# 明日の3つ（Claude 不要）。20:30を過ぎたら1日1回、リマインダー「明日の3つ」へ送る（2026-11-29〜）。
+# 中身は夕方の daily-home-refresh が next3.json に選んだもの。無ければ next3.py がタスクハブとカレンダーから選ぶ。
+# 寝ている時間に Mac が起きても送らないよう、23時までに限る。失敗したら30分おきに再試行する
+N3_STAMP="$CONF/next3-$today"
+if [ "$now_hm" -ge 2030 ] && [ "$now_hm" -lt 2300 ] && [ ! -e "$N3_STAMP" ] && [ -z "$(find "$N3_STAMP.fail" -mmin -30 2>/dev/null)" ]; then
+  if python3 "$HERE/next3.py" >>"$LOG" 2>&1; then touch "$N3_STAMP"; rm -f "$N3_STAMP.fail"
+  else touch "$N3_STAMP.fail"; log "next3 failed (30分後に再試行)"; fi
+fi
+find "$CONF" -maxdepth 1 -name 'next3-*' -mtime +3 -delete 2>/dev/null
+
 open_json=$(gh api "repos/$REPO_SLUG/issues?state=open&creator=$OWNER&per_page=30" 2>>"$LOG") || exit 0
 nums() { printf '%s' "$open_json" | jq -r --arg t "$1" '.[] | select(.title == $t) | .number' | grep -E '^[0-9]+$' | tr '\n' ' '; }
 refresh_ids=$(nums refresh)
@@ -164,8 +174,8 @@ yt_out="$(python3 "$HERE/youtube_fetch.py" --pending 2>&1)"
 prompt="$prompt
 
 （このコマンドライン実行では手順4の publish.sh は実行しない。JSONを書いたら報告して終わる。公開は呼び出し側が行う。
-この実行で使えるのは Read・WebSearch・上のMCPツールと、4つのJSONへの Edit だけ。Bash・chmod・Write・/tmp やスクリプトファイルの作成は使えないので試さない。
-4ファイルは Edit で中身を書き換える（権限600は既存ファイルのまま保たれる）。JSONの構文チェック・権限600の確認・公開は呼び出し側が後で行うので、報告で未完了に挙げない。
+この実行で使えるのは Read・WebSearch・上のMCPツールと、5つのJSONへの Edit だけ。Bash・chmod・Write・/tmp やスクリプトファイルの作成は使えないので試さない。
+5ファイルは Edit で中身を書き換える（権限600は既存ファイルのまま保たれる）。JSONの構文チェック・権限600の確認・公開は呼び出し側が後で行うので、報告で未完了に挙げない。
 手順3の取得スクリプトは呼び出し側で実行済み。その出力:
 $yt_out
 ）"
@@ -174,12 +184,12 @@ before="$(stat -f %m "$CONF/gmail.json" "$CONF/calendar.json" 2>/dev/null | tr '
 # 買い候補（手順3b）は Obsidian の投資ノートを読み、WebSearch でニュースを確かめて picks.json に書く
 FIN="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Obsidian Vault/03_Personal/03.6_Finance"
 claude -p "$prompt" --model sonnet --add-dir "$CONF" --add-dir "$FIN" \
-  --allowedTools Read WebSearch "Edit(~/.config/daily-home/calendar.json)" "Edit(~/.config/daily-home/gmail.json)" "Edit(~/.config/daily-home/youtube.json)" "Edit(~/.config/daily-home/picks.json)" $tools \
+  --allowedTools Read WebSearch "Edit(~/.config/daily-home/calendar.json)" "Edit(~/.config/daily-home/gmail.json)" "Edit(~/.config/daily-home/youtube.json)" "Edit(~/.config/daily-home/picks.json)" "Edit(~/.config/daily-home/next3.json)" $tools \
   >>"$LOG" 2>&1
 after="$(stat -f %m "$CONF/gmail.json" "$CONF/calendar.json" 2>/dev/null | tr '\n' ' ')"
 # Claude には Bash を渡していないので、権限600と JSON の構文はここで確かめる
 broken=""
-for f in calendar gmail youtube picks; do
+for f in calendar gmail youtube picks next3; do
   [ -f "$CONF/$f.json" ] || continue
   chmod 600 "$CONF/$f.json"
   python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$CONF/$f.json" 2>/dev/null || broken="$broken $f.json"

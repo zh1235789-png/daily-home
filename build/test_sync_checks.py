@@ -18,6 +18,10 @@ class T(unittest.TestCase):
                               "5 k:0123456789=2", "5 k:train:2026-11-18:Run=1"], "2026-11-18")
         self.assertEqual(list(out), ["goal:0123456789"])
 
+    def test_routine_ids(self):
+        out, ids = merge({}, ["9 k:rt:2026-11-30:mat=1", "9 k:rt:2026-11-30:Mat=1"], "2026-11-30")
+        self.assertEqual(list(out), ["rt:2026-11-30:mat"])
+
     def test_prunes_old(self):
         cur = {"0123456789": [1, 3, "2026-10-01"], "abcdefabcd": [1, 4, "2026-11-10"]}
         out, _ = merge(cur, [], "2026-11-18")

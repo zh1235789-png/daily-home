@@ -202,9 +202,9 @@ function loadState() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (!s || typeof s !== 'object') throw new Error('bad');
-    return { tab: TABS.indexOf(s.tab) >= 0 ? s.tab : 'home', gym: s.gym === '2' ? '2' : '1', pass: typeof s.pass === 'string' ? s.pass : '', gh: typeof s.gh === 'string' ? s.gh : '', checks: s.checks && typeof s.checks === 'object' ? s.checks : {}, sent: s.sent && typeof s.sent === 'object' ? s.sent : {}, outbox: Array.isArray(s.outbox) ? s.outbox.filter(x => typeof x === 'string') : [], engOut: s.engOut && typeof s.engOut === 'object' ? s.engOut : {}, sync: s.sync && typeof s.sync === 'object' ? s.sync : {} };
+    return { tab: TABS.indexOf(s.tab) >= 0 ? s.tab : 'home', gym: s.gym === '2' ? '2' : '1', pass: typeof s.pass === 'string' ? s.pass : '', gh: typeof s.gh === 'string' ? s.gh : '', checks: s.checks && typeof s.checks === 'object' ? s.checks : {}, sent: s.sent && typeof s.sent === 'object' ? s.sent : {}, outbox: Array.isArray(s.outbox) ? s.outbox.filter(x => typeof x === 'string') : [], engOut: s.engOut && typeof s.engOut === 'object' ? s.engOut : {}, sync: s.sync && typeof s.sync === 'object' ? s.sync : {}, open: s.open && typeof s.open === 'object' ? s.open : {} };
   } catch (e) {
-    return { tab: 'home', gym: '1', pass: '', gh: '', checks: {}, sent: {}, outbox: [], engOut: {}, sync: {} };
+    return { tab: 'home', gym: '1', pass: '', gh: '', checks: {}, sent: {}, outbox: [], engOut: {}, sync: {}, open: {} };
   }
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 保存できなくても表示は続ける */ } }
@@ -372,7 +372,8 @@ function sec(title, n, inner, cls) {
   return '<section class="' + (cls || '') + '"><h2>' + title + (n != null ? ' <span class="n">' + n + '</span>' : '') + '</h2>' + inner + '</section>';
 }
 function fold(title, n, inner) {
-  return '<section><details><summary><h2>' + title + ' <span class="n">' + n + '</span></h2></summary>' + inner + '</details></section>';
+  // 開いた・閉じたを覚えておく（再描画やアプリに戻ったときに勝手に閉じないように）
+  return '<section><details data-fold="' + esc(title) + '"' + (S.open && S.open[title] ? ' open' : '') + '><summary><h2>' + title + ' <span class="n">' + n + '</span></h2></summary>' + inner + '</details></section>';
 }
 
 function render() {
@@ -1295,6 +1296,14 @@ function bind() {
     render();
   });
   document.getElementById('app').addEventListener('click', onAppClick);
+  // toggle は泡立たないので capture で拾う
+  document.getElementById('app').addEventListener('toggle', (ev) => {
+    const t = ev.target;
+    if (!t || !t.dataset || !t.dataset.fold) return;
+    if (!S.open) S.open = {};
+    if (t.open) S.open[t.dataset.fold] = 1; else delete S.open[t.dataset.fold];
+    save();
+  }, true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && DATA && !R.timer) start(); });
 }
 

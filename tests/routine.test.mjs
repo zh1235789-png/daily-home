@@ -48,11 +48,11 @@ test('並びはいつも朝が先。朝は朝の欄を開き、夜は夜の欄�
   const d = { training, next3: { date: '2026-12-02', items: [{ text: 'A<b>', why: 'x' }, { text: 'B' }, { text: 'C' }, { text: 'D' }] } };
   const am = app.sleepSecs(d, '2026-12-01', 5);
   assert.ok(am.indexOf('☀️ 朝のルーティン') < am.indexOf('🌙 夜のルーティン'));
-  assert.match(am, /<details><summary><h2>🌙/);
+  assert.match(am, /<details data-fold="🌙 夜のルーティン"><summary><h2>🌙/);
   const pm = app.sleepSecs(d, '2026-12-01', 20);
   // 並びはいつも朝が先。午後は朝を畳んで夜を開く
   assert.ok(pm.indexOf('☀️ 朝のルーティン') < pm.indexOf('🌙 夜のルーティン'));
-  assert.match(pm, /<details><summary><h2>☀️/);
+  assert.match(pm, /<details data-fold="☀️ 朝のルーティン"><summary><h2>☀️/);
   assert.match(pm, /<section class=""><h2>🌙 夜のルーティン/);
   assert.match(pm, /明日の3つ（12\/2・水）/);
   assert.match(pm, /A&lt;b&gt;/);
@@ -96,4 +96,11 @@ test('夜は21:00までの5つだけチェック、21時より後は時刻だけ
   assert.match(h, /済 0\/5・22:00 消灯/);
   assert.match(h, /data-id="rt:2026-12-02:bath"/);
   assert.doesNotMatch(h, /data-id="rt:2026-12-02:[a-z]*"[^>]*>[^<]*<span class="tm">21:40/);
+});
+
+test('折りたたみは開いた状態を覚えていて、再描画しても閉じない', () => {
+  const w = loadApp({ storage: { 'dh.v1': JSON.stringify({ open: { '🌙 夜のルーティン': 1 } }) } });
+  const am = w.fold('🌙 夜のルーティン', 1, 'x');
+  assert.match(am, /<details data-fold="🌙 夜のルーティン" open>/);
+  assert.doesNotMatch(w.fold('📅 今後の期限', 1, 'x'), / open>/);
 });

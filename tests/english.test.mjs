@@ -6,11 +6,11 @@ import { loadApp } from './harness.mjs';
 const app = loadApp({ today: '2026-10-28T09:00:00+09:00' });
 const oet = { date: '2026-10-28', total: '約60分', lead: [], menu: [{ id: 'oet:a', prio: '🔴1', skill: 'L', text: '再解答', time: '30分' }, { id: 'oet:b', prio: '🟠2', skill: 'R', text: 'Part C', time: '22分' }] };
 
-test('英語ルーティン: 曜日に関係なく毎日6つ（Distinction 含む）、リンクは付けない', () => {
-  for (const day of ['2026-10-28', '2026-10-29', '2026-10-31', '2026-11-01']) assert.equal(app.engRoutine(day).length, 6);
+test('英語ルーティン: 曜日に関係なく毎日7つ（Distinction・Speak 含む）、リンクは付けない', () => {
+  for (const day of ['2026-10-28', '2026-10-29', '2026-10-31', '2026-11-01']) assert.equal(app.engRoutine(day).length, 7);
   const rt = app.engRoutine('2026-10-28');
   assert.ok(rt.every(r => r.id.startsWith('eng:2026-10-28:')));
-  assert.equal(rt.map(r => r.name).join('|'), ['Abceed 瞬間英作文', 'Langaku', 'OET Reading', 'OET Speaking', 'OET Listening', 'Distinction'].join('|'));
+  assert.equal(rt.map(r => r.name).join('|'), ['Abceed 瞬間英作文', 'Langaku', 'OET Reading', 'OET Speaking', 'OET Listening', 'Distinction', 'Speak'].join('|'));
   assert.equal(rt[5].note, '単語帳 1日10語');
   assert.equal(rt[5].id, 'eng:2026-10-28:distinction');
   assert.ok(rt.every(r => !('url' in r)));
@@ -20,10 +20,10 @@ test('英語ルーティン: 曜日に関係なく毎日6つ（Distinction 含�
 });
 
 test('英語タブのバッジ: 今日のOETとルーティンの未チェック数。古いOETノートは数えない', () => {
-  assert.equal(app.engLeft({ oet }, {}, '2026-10-28'), 8);
-  assert.equal(app.engLeft({ oet }, { 'oet:a': '2026-10-28', 'eng:2026-10-28:reading': '2026-10-28' }, '2026-10-28'), 6);
-  assert.equal(app.engLeft({ oet: Object.assign({}, oet, { date: '2026-10-27' }) }, {}, '2026-10-28'), 6);
-  assert.equal(app.engLeft({}, {}, '2026-10-28'), 6);
+  assert.equal(app.engLeft({ oet }, {}, '2026-10-28'), 9);
+  assert.equal(app.engLeft({ oet }, { 'oet:a': '2026-10-28', 'eng:2026-10-28:reading': '2026-10-28' }, '2026-10-28'), 7);
+  assert.equal(app.engLeft({ oet: Object.assign({}, oet, { date: '2026-10-27' }) }, {}, '2026-10-28'), 7);
+  assert.equal(app.engLeft({}, {}, '2026-10-28'), 7);
 });
 
 test('英語タブ: OET・ルーティンを表示（アプリへのリンクは無し）、OETノートが無くても落ちない', () => {
@@ -60,10 +60,10 @@ test('OETメニューの5フレーズ／アプリのS行は出さず、毎日の
   assert.match(h, /data-id="oet:l"/);
   assert.match(h, /data-id="eng:2026-11-18:speaking"/);
   assert.equal((h.match(/今日の5フレーズ/g) || []).length, 1);
-  assert.match(h, /済 0\/6/);
-  assert.equal(app.engRoutine('2026-11-18').length, 6);
+  assert.match(h, /済 0\/7/);
+  assert.equal(app.engRoutine('2026-11-18').length, 7);
   // バッジ：OET 1（S行は数えない）＋ ルーティン 6
-  assert.equal(app.engLeft({ oet: speakOet }, {}, '2026-11-18'), 7);
+  assert.equal(app.engLeft({ oet: speakOet }, {}, '2026-11-18'), 8);
   // 古い日付のノートでも S行は出さない
   assert.doesNotMatch(app.engTab({ oet: speakOet }, '2026-11-19'), /data-id="oet:s"/);
 });
@@ -71,7 +71,7 @@ test('OETメニューの5フレーズ／アプリのS行は出さず、毎日の
 test('ロールプレイ録音など別のS行は OET に残す', () => {
   const rp = { ...speakOet, menu: [{ id: 'oet:r', prio: '🟡3', skill: 'S', text: 'ロールプレイ録音 ×1（Card14）', time: '15分' }] };
   assert.match(app.engTab({ oet: rp }, '2026-11-18'), /data-id="oet:r"/);
-  assert.equal(app.engLeft({ oet: rp }, {}, '2026-11-18'), 7);
+  assert.equal(app.engLeft({ oet: rp }, {}, '2026-11-18'), 8);
 });
 
 // 2026-11-18：カレンダーに「ははOET」がある日は Speaking 練習の日
@@ -89,11 +89,11 @@ test('「ははOET」の日だけ、毎日の英語の先頭に Speaking 練習�
   assert.equal(app.engExtra({}, '2026-12-22').length, 0);
   const h = app.engTab({ calendar: hahaCal }, '2026-12-22');
   assert.match(h, /data-id="eng:2026-12-22:haha"/);
-  assert.match(h, /済 0\/7/);
+  assert.match(h, /済 0\/8/);
   assert.ok(h.indexOf('Speaking 練習') < h.indexOf('Abceed 瞬間英作文'));
   assert.doesNotMatch(app.engTab({ calendar: hahaCal }, '2026-12-23'), /Speaking 練習/);
-  assert.equal(app.engLeft({ calendar: hahaCal }, {}, '2026-12-22'), 7);
-  assert.equal(app.engLeft({ calendar: hahaCal }, { 'eng:2026-12-22:haha': '2026-12-22' }, '2026-12-22'), 6);
+  assert.equal(app.engLeft({ calendar: hahaCal }, {}, '2026-12-22'), 8);
+  assert.equal(app.engLeft({ calendar: hahaCal }, { 'eng:2026-12-22:haha': '2026-12-22' }, '2026-12-22'), 7);
 });
 
 test('OETノートの「ははOET」のS行は OET 欄に出さない（毎日の英語の 🗣 Speaking 練習と重なるため）', () => {
@@ -104,7 +104,7 @@ test('OETノートの「ははOET」のS行は OET 欄に出さない（毎日�
   const h = app.engTab({ oet: o, calendar: hahaCal }, '2026-12-22');
   assert.doesNotMatch(h, /data-id="oet:h"/);
   assert.match(h, /data-id="eng:2026-12-22:haha"/);
-  assert.equal(app.engLeft({ oet: o, calendar: hahaCal }, {}, '2026-12-22'), 8);
+  assert.equal(app.engLeft({ oet: o, calendar: hahaCal }, {}, '2026-12-22'), 9);
 });
 
 test('Speaking 練習のチェックは週の点数の5桁に入れず、開き直しても消えない（後片づけの一覧に入っている）', () => {
@@ -127,7 +127,7 @@ test('OETメニューの通勤ドリルだけのR行は出さず、毎日の英�
   assert.match(h, /data-id="eng:2026-11-20:reading"/);
   assert.equal((h.match(/通勤ドリル/g) || []).length, 1);
   // バッジ：OET 1（ドリル行は数えない）＋ ルーティン 6
-  assert.equal(app.engLeft({ oet: o }, {}, '2026-11-20'), 7);
+  assert.equal(app.engLeft({ oet: o }, {}, '2026-11-20'), 8);
 });
 
 test('模試＋通勤ドリルのR行は模試だけ残す（チェックのIDは変えない）', () => {
@@ -137,8 +137,8 @@ test('模試＋通勤ドリルのR行は模試だけ残す（チェックのID�
   assert.match(h, /<b>Official02 Part A<\/b>（破傷風・20問・15分通し）→ 今日中に採点へ<\/div>/);
   assert.match(h, /<span>15分＋採点<\/span>/);
   assert.equal((h.match(/通勤ドリル/g) || []).length, 1);
-  assert.equal(app.engLeft({ oet: o }, {}, '2026-11-20'), 8);
-  assert.equal(app.engLeft({ oet: o }, { 'oet:m': '2026-11-20' }, '2026-11-20'), 7);
+  assert.equal(app.engLeft({ oet: o }, {}, '2026-11-20'), 9);
+  assert.equal(app.engLeft({ oet: o }, { 'oet:m': '2026-11-20' }, '2026-11-20'), 8);
 });
 
 test('模試だけのR行はそのまま残す', () => {
@@ -157,4 +157,21 @@ test('Distinction は毎日の英語に出るが、週の点数の5桁には入�
   assert.equal(app.engMask({ 'eng:2026-11-30:distinction': '2026-11-30' }, '2026-11-30'), '00000');
   assert.equal(app.engMask({ 'eng:2026-11-30:distinction': '2026-11-30', 'eng:2026-11-30:listening': '2026-11-30' }, '2026-11-30'), '00001');
   assert.ok(app.syncable('eng:2026-11-30:distinction', {}));
+});
+
+test('Speak は曜日でテーマが変わり、週の点数（5桁）には入らない。チェックは開き直しても残る', () => {
+  const sp = d => app.engRoutine(d).find(r => r.id === 'eng:' + d + ':speak').note;
+  assert.match(sp('2026-12-07'), /朝6:00 25分・OETロールプレイ/); // 月
+  assert.match(sp('2026-12-08'), /ネタ帳①/);                     // 火
+  assert.match(sp('2026-12-09'), /共感/);                         // 水
+  assert.match(sp('2026-12-10'), /朝6:00 25分・月曜のカード/);     // 木
+  assert.match(sp('2026-12-11'), /雑談/);                         // 金
+  assert.match(sp('2026-12-12'), /ネタ帳②/);                     // 土
+  assert.match(sp('2026-12-06'), /録音→採点/);                    // 日
+  assert.equal(app.engMask({ 'eng:2026-12-07:speak': '2026-12-07' }, '2026-12-07'), '00000');
+  for (const day of ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']) {
+    const a = loadApp({ today: day + 'T09:00:00+09:00', storage: { 'dh.v1': JSON.stringify({ checks: { ['eng:' + day + ':speak']: day } }) } });
+    if (a.start) a.start();
+    assert.ok(a.loadState().checks['eng:' + day + ':speak'], day + ' のSpeakのチェックが消えた');
+  }
 });

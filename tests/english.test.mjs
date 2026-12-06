@@ -10,13 +10,13 @@ test('英語ルーティン: 曜日に関係なく毎日7つ（Distinction・Spe
   for (const day of ['2026-10-28', '2026-10-29', '2026-10-31', '2026-11-01']) assert.equal(app.engRoutine(day).length, 7);
   const rt = app.engRoutine('2026-10-28');
   assert.ok(rt.every(r => r.id.startsWith('eng:2026-10-28:')));
-  assert.equal(rt.map(r => r.name).join('|'), ['Abceed 瞬間英作文', 'Langaku', 'OET Reading', 'OET Speaking', 'OET Listening', 'Distinction', 'Speak'].join('|'));
-  assert.equal(rt[5].note, '単語帳 1日10語');
-  assert.equal(rt[5].id, 'eng:2026-10-28:distinction');
+  assert.equal(rt.map(r => r.name).join('|'), ['OET Reading', 'Speak', 'Abceed 瞬間英作文', 'Distinction', 'Langaku', 'OET Speaking', 'OET Listening'].join('|'));
+  assert.equal(rt[3].note, '単語帳 1日10語');
+  assert.equal(rt[3].id, 'eng:2026-10-28:distinction');
   assert.ok(rt.every(r => !('url' in r)));
-  assert.equal(rt[3].note, '今日の5フレーズ');
-  assert.equal(rt[0].note, '通勤の行き');
-  assert.equal(rt[1].note, '通勤の帰り');
+  assert.equal(rt[5].note, '今日の5フレーズ');
+  assert.equal(rt[2].note, '通勤の行き');
+  assert.equal(rt[4].note, '通勤の帰り');
 });
 
 test('英語タブのバッジ: 今日のOETとルーティンの未チェック数。古いOETノートは数えない', () => {

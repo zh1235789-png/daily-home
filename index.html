@@ -619,14 +619,15 @@ function tabNav(tab, d, today) {
 // ---------- 英語タブ ----------
 // 毎日の英語ルーティン（毎日同じ7つ。点数に入るのは ENG_SCORED の5つ）。チェックはこの端末だけに残る（純粋関数）
 // アプリへのリンクは置かない：iPhoneではリンクからホーム画面のアプリを開けず、記録が別になるSafari側で開いてしまうため
+// 並びは OET Reading → Speak → Abceed → Distinction → 残り（2026-12-07 本人指定）
 const ENG_DAILY = [
-  ['shunkan', 'Abceed 瞬間英作文', '通勤の行き'],
-  ['langaku', 'Langaku', '通勤の帰り'],
   ['reading', 'OET Reading', '通勤ドリル'],
+  ['speak', 'Speak', '', 'noscore'],
+  ['shunkan', 'Abceed 瞬間英作文', '通勤の行き'],
+  ['distinction', 'Distinction', '単語帳 1日10語', 'noscore'],
+  ['langaku', 'Langaku', '通勤の帰り'],
   ['speaking', 'OET Speaking', '今日の5フレーズ'],
   ['listening', 'OET Listening', '通勤リスニング'],
-  ['distinction', 'Distinction', '単語帳 1日10語', 'noscore'],
-  ['speak', 'Speak', '', 'noscore'],
 ];
 // Speak（AI英会話）は曜日でテーマが変わる。日曜=0。月木は朝6:00の25分、ほかは夕食後20:05の15分（2026-12-06〜）
 // 慣れたら月木の朝をオンライン英会話に置き換える。正本は Obsidian「英会話特訓プラン」
@@ -643,7 +644,9 @@ function speakTheme(today) {
   return SPEAK_THEME[new Date(today + 'T00:00:00Z').getUTCDay()] || '';
 }
 // 週の点数（engMask の5桁）に入れるのは先頭の5つだけ。Distinction・Speak は点数に入れない（2026-11-29 本人指定、Speakは12-06に同じ扱い）
-const ENG_SCORED = ENG_DAILY.filter(r => r[3] !== 'noscore');
+// 桁の順は Mac 側（build/eng_log.py の KEYS）と揃えるため、画面の並びとは別に固定する
+const ENG_SCORE_KEYS = ['shunkan', 'langaku', 'reading', 'speaking', 'listening'];
+const ENG_SCORED = ENG_SCORE_KEYS.map(k => ENG_DAILY.find(r => r[0] === k));
 function engRoutine(today) {
   return ENG_DAILY.map(r => ({ id: 'eng:' + today + ':' + r[0], name: r[1], note: r[0] === 'speak' ? speakTheme(today) : r[2] }));
 }

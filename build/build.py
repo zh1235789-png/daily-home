@@ -478,6 +478,15 @@ def load_next3(path):
     return load(path)
 
 
+def load_outfit_safe():
+    """👕 今日の服（今日の服アプリのルールで作る）。失敗しても全体のビルドは止めない"""
+    try:
+        from outfit import load_outfit
+        return load_outfit()
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def load_sync(path):
     from sync_checks import published
     raw = load_json(path, {})
@@ -506,6 +515,8 @@ def build(today=None):
         "next3": load_next3(CONF / "next3.json"),
         # 英語・OET・ラン筋トレ・抱負のチェック（端末間で揃える。build/sync_checks.py が書く）
         "sync": load_sync(CONF / "checks_sync.json"),
+        # 今日の服（18時以降は明日の服。Claude のひと言は朝の refresh が outfit_note.json に書く）
+        "outfit": load_outfit_safe(),
     }
     return data
 

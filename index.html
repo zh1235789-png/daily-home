@@ -420,6 +420,8 @@ function render() {
   h += sec('✉️ 対応が必要なメール', mailOpen.length,
     mails.length ? '<ul>' + mails.map(m => mailLi(m)).join('') + '</ul>' : '<p class="empty">要対応のメールはありません</p>');
 
+  if (d.outfit) h += outfitSec(d.outfit, today);
+
   if (d.sales && (d.sales.items || []).length) h += saleSec(d.sales, today);
 
   const scores = (d.scores || []).filter(x => x && typeof x.total === 'number');
@@ -593,6 +595,24 @@ function saleItem(it, today) {
     (it.note ? '<div class="rs">' + esc(it.note) + '</div>' : '') +
     (src.length ? '<div class="tags">' + src.map(x => '<a class="due" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title || '公式') + '</a>').join('') + '</div>' : '') +
     '</div></li>';
+}
+// 👕 今日の服（build/outfit.py が今日の服アプリのルールで作る。18時以降は明日の分）（純粋関数）
+function outfitSec(o, today) {
+  if (!o || typeof o.date !== 'string' || o.date < today || !Array.isArray(o.suggestions) || !o.suggestions.length) return '';
+  const w = o.weather || {};
+  const r = v => (typeof v === 'number' ? Math.round(v) : '–');
+  const title = '👕 ' + (o.date === today ? '今日の服' : '明日の服（' + md(o.date) + '）');
+  let inner = '<div class="head">' + esc(String(w.depH)) + '時 ' + r(w.dep) + '℃ → ' + esc(String(w.retH)) + '時 ' + r(w.ret) + '℃・☔' + r(w.rainMax) + '%・' + esc(o.mode || '') + (o.drink ? '・🍻 23時帰り' : '') + '</div>';
+  if (o.note) inner += '<div class="rs">💬 ' + esc(o.note) + '</div>';
+  if (Array.isArray(o.worn) && o.worn.length) {
+    inner += '<ul><li><div class="txt"><b>✅ 記録済み</b></div><div class="rs">' + o.worn.map(esc).join('<br>') + '</div></li></ul>';
+  } else {
+    inner += '<ul>' + o.suggestions.slice(0, 2).map((s, i) => '<li><div class="txt"><b>案' + (i + 1) + '</b> <span class="due">暖かさ ' + esc(String(s.warmth)) + '</span></div>' +
+      '<div class="rs">' + (s.lines || []).map(esc).join('<br>') + '</div></li>').join('') + '</ul>';
+  }
+  if ((o.rainExcluded || []).length) inner += '<div class="disc">☔ 雨なので外した服：' + o.rainExcluded.map(esc).join('、') + '</div>';
+  inner += '<div class="disc">別の案・着た記録は「今日の服」アプリで。</div>';
+  return sec(title, null, inner);
 }
 function saleSec(sales, today) {
   const items = (sales.items || []).slice().sort((a, b) => (a.status === 'sale' ? 0 : 1) - (b.status === 'sale' ? 0 : 1));

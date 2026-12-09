@@ -82,6 +82,15 @@ if [ "$now_hm" -ge 2030 ] && [ "$now_hm" -lt 2300 ] && [ ! -e "$N3_STAMP" ] && [
 fi
 find "$CONF" -maxdepth 1 -name 'next3-*' -mtime +3 -delete 2>/dev/null
 
+# 今日の服アプリの一軍（Claude 不要、2026-12-09〜）。21:40を過ぎたら1日1回、アプリの「服」タブで切り替えた一軍を
+# Obsidian「一軍の服」ノートへ書き戻し、服データ（wardrobe.json）を書き出して outfit-coach を push する。失敗したら30分おきに再試行
+OF_STAMP="$CONF/outfit-firsts-$today"
+if [ "$now_hm" -ge 2140 ] && [ ! -e "$OF_STAMP" ] && [ -z "$(find "$OF_STAMP.fail" -mmin -30 2>/dev/null)" ]; then
+  if /usr/bin/python3 "$HOME/bin/outfit_export.py" --push >>"$LOG" 2>&1; then touch "$OF_STAMP"; rm -f "$OF_STAMP.fail"
+  else touch "$OF_STAMP.fail"; log "outfit firsts failed (30分後に再試行)"; fi
+fi
+find "$CONF" -maxdepth 1 -name 'outfit-firsts-*' -mtime +3 -delete 2>/dev/null
+
 open_json=$(gh api "repos/$REPO_SLUG/issues?state=open&creator=$OWNER&per_page=30" 2>>"$LOG") || exit 0
 nums() { printf '%s' "$open_json" | jq -r --arg t "$1" '.[] | select(.title == $t) | .number' | grep -E '^[0-9]+$' | tr '\n' ' '; }
 refresh_ids=$(nums refresh)

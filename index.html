@@ -692,8 +692,9 @@ function engTab(d, today) {
   h += sec('🎯 OET 目標', null, '<p class="lead">受験 <b>2027年1〜2月</b>（未申込）／必要スコア L350・R360・W350・S360</p>');
   return h;
 }
-// ---------- 朝と夜のルーティン（2026-11-29〜 22時に寝て5時に起きる） ----------
-// 朝はチェックする一覧。夜は21時から画面を閉じるので21:00までの項目だけチェックし、消灯できたかは翌朝の最初の項目でチェックする。
+// ---------- 朝と夜のルーティン（2026-12-13〜 23時に寝て6時に起きる。それまでは22時・5時） ----------
+// 5時起きで朝が詰まりすぎて体調を崩したので、朝は減らした（本人）。OETの残りと英語は通勤中、平日の朝ランは水曜だけ。
+// 朝はチェックする一覧。夜は22時から画面を閉じるので22:00までの項目だけチェックし、消灯できたかは翌朝の最初の項目でチェックする。
 // ラン・ケトルベルは健康タブと同じ ID（train:…）を使い、OET・英語は英語タブでチェックする（ここでは id:null の案内だけ）。
 // rt:… の ID は start() の後片づけで残すため routineIds() にも必ず出す（純粋関数）
 function morningItems(training, today) {
@@ -701,39 +702,40 @@ function morningItems(training, today) {
   const run = !!(slot && !/^なし/.test(slot.run || ''));
   const r = (k, time, name, note) => ({ id: 'rt:' + today + ':' + k, time: time, name: name, note: note || '' });
   const a = [
-    r('sleep', '昨夜', '22:00に消灯できた', '起きたら昨夜をふり返ってチェック'),
-    r('wake', '5:00', 'トイレ → 洗顔 → 体重測定', 'HealthTracker'),
-    r('drink', '5:10', '白湯 → コーヒーを淹れる'),
-    r('mat', '5:15', 'シャクティマット＋OET Reading', '通勤ドリルのB/Cを15分（水・土の模試は机で）'),
-    { id: null, time: '5:30', name: '📌 今日のOETの残り', note: (run ? '6:00まで' : '6:25まで') + '・英語タブでチェック' },
+    r('sleep', '昨夜', '23:00に消灯できた', '起きたら昨夜をふり返ってチェック'),
+    r('wake', '6:00', 'トイレ → 洗顔 → 体重測定 → 白湯', 'HealthTracker'),
   ];
   if (run) {
-    a.push({ id: 'train:' + today + ':run', time: '6:00', name: 'ラン前のストレッチ → ラン', note: slot.runShort || '' });
-    if (slot.kb) a.push({ id: 'train:' + today + ':kb', time: '6:40', name: 'ケトルベル', note: '時間が無い日は帰ってから' });
-    a.push(r('cool', slot.kb ? '6:55' : '6:40', 'ラン後のストレッチ → シャワー'));
+    a.push({ id: 'train:' + today + ':run', time: '6:10', name: 'ラン前のストレッチ → ラン', note: slot.runShort || '' });
+    a.push(r('cool', '6:55', 'ラン後のストレッチ → シャワー'));
     a.push(r('meal', '7:15', '朝食', '前の夜に用意したもの'));
+    a.push(r('dress', '7:35', '身じたく'));
   } else {
-    a.push({ id: null, time: '6:25', name: '英語ルーティン', note: '英語タブでチェック' });
-    a.push(r('meal', '7:00', '朝食', '前の夜に用意したもの'));
+    a.push(r('mat', '6:10', 'コーヒー → シャクティマット＋OET Reading', '通勤ドリルのB/Cを15分（水・土の模試は机で）'));
+    a.push(r('meal', '6:30', '朝食', '前の夜に用意したもの'));
+    a.push(r('dress', '6:50', '身じたく'));
+    a.push({ id: null, time: '7:10', name: '予備の時間', note: '何もしなくてよい枠' });
   }
   a.push({ id: null, time: '7:50', name: '家を出る', note: '仕事の日' });
+  a.push({ id: null, time: '通勤', name: '📌 今日のOETの残り・英語ルーティン', note: (run ? 'OET Reading（B/C）も・' : '') + '英語タブでチェック' });
+  if (slot && slot.kb) a.push({ id: 'train:' + today + ':kb', time: '帰宅後', name: 'ケトルベル', note: slot.kbShort || '' });
   return a;
 }
 function routineIds(training, today) {
   return morningItems(training, today).concat(nightItems(today)).filter(x => x.id && x.id.indexOf('rt:') === 0).map(x => x.id);
 }
-// 4つ目はチェックの ID の末尾。21時から画面を閉じるので、チェックは21:00までの項目だけ（2026-11-29 本人選択）。
-// 21時より後は翌朝の「22:00に消灯できた」でふり返る
+// 4つ目はチェックの ID の末尾。22時から画面を閉じるので、チェックは22:00までの項目だけ（2026-11-29 本人選択、2026-12-13 1時間後ろへ）。
+// 22時より後は翌朝の「23:00に消灯できた」でふり返る
 const NIGHT_ROUTINE = [
-  ['14:00', 'カフェインはここまで', '', 'caffeine'],
-  ['19:00', '筋トレを終える', '', 'gymend'],
-  ['19:30', '夕食', '遅くても20:00まで', 'dinner'],
-  ['20:30', '入浴 → お風呂上がりのストレッチ 🧘', '明日の3つがリマインダーで届く', 'bath'],
-  ['21:00', '画面を閉じる・ギリシャヨーグルト＋ナッツ', 'チェックしたらスマホを置く・iPhoneの「睡眠」集中モード', 'yogurt'],
-  ['21:10', '明日の準備', '朝食の用意・プロテインとサプリ・服とカバン・洗い物', null],
-  ['21:30', 'シャクティマット＋OET Listening 15分', '', null],
-  ['21:45', '布団へ', '紙の本・照明を暗く', null],
-  ['22:00', '消灯', '翌朝「22:00に消灯できた」でチェック', null],
+  ['15:00', 'カフェインはここまで', '', 'caffeine'],
+  ['20:00', '筋トレを終える', '', 'gymend'],
+  ['20:30', '夕食', '遅くても21:00まで', 'dinner'],
+  ['21:30', '入浴 → お風呂上がりのストレッチ 🧘', '明日の3つがリマインダーで届く', 'bath'],
+  ['22:00', '画面を閉じる・ギリシャヨーグルト＋ナッツ', 'チェックしたらスマホを置く・iPhoneの「睡眠」集中モード', 'yogurt'],
+  ['22:10', '明日の準備', '朝食の用意・プロテインとサプリ・服とカバン・洗い物', null],
+  ['22:30', 'シャクティマット＋OET Listening 15分', '', null],
+  ['22:45', '布団へ', '紙の本・照明を暗く', null],
+  ['23:00', '消灯', '翌朝「23:00に消灯できた」でチェック', null],
 ];
 function nightItems(today) {
   return NIGHT_ROUTINE.map(r => ({ id: r[3] ? 'rt:' + today + ':' + r[3] : null, time: r[0], name: r[1], note: r[2] }));
@@ -755,7 +757,7 @@ function rtRow(x) {
 function morningSec(d, today, open) {
   const it = morningItems(d.training, today);
   const ck = it.filter(x => x.id);
-  const inner = next3Block(d.next3, today, '今日やる3つ（昨夜20:30に届いたもの）') + '<ul>' + it.map(rtRow).join('') + '</ul>';
+  const inner = next3Block(d.next3, today, '今日やる3つ（昨夜21:30に届いたもの）') + '<ul>' + it.map(rtRow).join('') + '</ul>';
   const n = '済 ' + ck.filter(x => S.checks[x.id]).length + '/' + ck.length;
   return open ? sec('☀️ 朝のルーティン', n, inner) : fold('☀️ 朝のルーティン', n, inner);
 }
@@ -764,7 +766,7 @@ function nightSec(d, today, open) {
   const ck = it.filter(x => x.id);
   const inner = '<ul>' + it.map(rtRow).join('') + '</ul>' +
     next3Block(d.next3, addDays(today, 1), '明日の3つ（' + md(addDays(today, 1)) + '・' + wd(addDays(today, 1)) + '）');
-  const n = '済 ' + ck.filter(x => S.checks[x.id]).length + '/' + ck.length + '・22:00 消灯';
+  const n = '済 ' + ck.filter(x => S.checks[x.id]).length + '/' + ck.length + '・23:00 消灯';
   return open ? sec('🌙 夜のルーティン', n, inner) : fold('🌙 夜のルーティン', n, inner);
 }
 // 東京時間の「時」。12時より前は朝の欄を開き、後は夜の欄を開く（並びは朝が先）（純粋関数）
@@ -774,8 +776,8 @@ function jstHour(now) {
 }
 // ルーティンタブのバッジ：開いている欄のチェックの残り数（純粋関数）
 function routineLeft(d, checks, today, hour) {
-  // 午前は朝の残り、12時からは夜（21時までの項目）の残り。22時以降は出さない
-  if (hour >= 22) return 0;
+  // 午前は朝の残り、12時からは夜（22時までの項目）の残り。23時以降は出さない
+  if (hour >= 23) return 0;
   const it = hour < 12 ? morningItems(d && d.training, today) : nightItems(today);
   return it.filter(x => x.id && !checks[x.id]).length;
 }

@@ -72,11 +72,11 @@ if [ "$now_hm" -ge 0630 ] && [ ! -e "$SK_STAMP" ] && [ -z "$(find "$SK_STAMP.fai
 fi
 find "$CONF" -maxdepth 1 -name 'stocks-*' -mtime +3 -delete 2>/dev/null
 
-# 明日の3つ（Claude 不要）。20:30を過ぎたら1日1回、リマインダー「明日の3つ」へ送る（2026-11-29〜）。
+# 明日の3つ（Claude 不要）。21:30を過ぎたら1日1回、リマインダー「明日の3つ」へ送る（2026-11-29〜、2026-12-13から23時就寝に合わせ20:30→21:30）。
 # 中身は夕方の daily-home-refresh が next3.json に選んだもの。無ければ next3.py がタスクハブとカレンダーから選ぶ。
 # 寝ている時間に Mac が起きても送らないよう、23時までに限る。失敗したら30分おきに再試行する
 N3_STAMP="$CONF/next3-$today"
-if [ "$now_hm" -ge 2030 ] && [ "$now_hm" -lt 2300 ] && [ ! -e "$N3_STAMP" ] && [ -z "$(find "$N3_STAMP.fail" -mmin -30 2>/dev/null)" ]; then
+if [ "$now_hm" -ge 2130 ] && [ "$now_hm" -lt 2300 ] && [ ! -e "$N3_STAMP" ] && [ -z "$(find "$N3_STAMP.fail" -mmin -30 2>/dev/null)" ]; then
   if python3 "$HERE/next3.py" >>"$LOG" 2>&1; then touch "$N3_STAMP"; rm -f "$N3_STAMP.fail"
   else touch "$N3_STAMP.fail"; log "next3 failed (30分後に再試行)"; fi
 fi

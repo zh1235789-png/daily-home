@@ -11,28 +11,34 @@ const training = {
   ],
 };
 
-test('ランの日: ラン・ケトルベルは健康タブと同じ ID、朝食は7:15', () => {
-  const app = loadApp({ today: '2026-12-02T05:00:00+09:00' });
+test('ランの日（水）: ランは健康タブと同じ ID、6:10ラン・朝食7:15、OETは通勤中（2026-12-13〜 6時起き）', () => {
+  const app = loadApp({ today: '2026-12-02T06:00:00+09:00' });
   const it = norm(app.morningItems(training, '2026-12-02'));
   const ids = it.map(x => x.id).filter(Boolean);
-  assert.deepEqual(ids, ['rt:2026-12-02:sleep', 'rt:2026-12-02:wake', 'rt:2026-12-02:drink', 'rt:2026-12-02:mat',
-    'train:2026-12-02:run', 'train:2026-12-02:kb', 'rt:2026-12-02:cool', 'rt:2026-12-02:meal']);
+  assert.deepEqual(ids, ['rt:2026-12-02:sleep', 'rt:2026-12-02:wake', 'train:2026-12-02:run', 'rt:2026-12-02:cool',
+    'rt:2026-12-02:meal', 'rt:2026-12-02:dress', 'train:2026-12-02:kb']);
+  assert.equal(it[0].name, '23:00に消灯できた');
+  assert.equal(it.find(x => x.id === 'rt:2026-12-02:wake').time, '6:00');
+  assert.equal(it.find(x => x.id === 'train:2026-12-02:run').time, '6:10');
   assert.equal(it.find(x => x.id === 'rt:2026-12-02:meal').time, '7:15');
-  assert.equal(it[it.length - 1].time, '7:50');
+  assert.equal(it.find(x => x.id === 'train:2026-12-02:kb').time, '帰宅後');
+  assert.ok(it.some(x => x.time === '通勤' && x.id === null && /OET Reading/.test(x.note)));
+  assert.ok(!it.some(x => x.id === 'rt:2026-12-02:mat'));
   // 健康タブのチェック項目に含まれる ID と一致する
   const t = norm(app.trainIds(training, '2026-12-02'));
   ids.filter(x => x.startsWith('train:')).forEach(x => assert.ok(t.includes(x)));
 });
 
-test('ケトルベルの無いランの日はシャワーが6:40、ランの無い日は英語ルーティン＋朝食7:00', () => {
-  const app = loadApp({ today: '2026-12-01T05:00:00+09:00' });
-  const tue = norm(app.morningItems(training, '2026-12-01'));
-  assert.ok(!tue.some(x => x.id === 'train:2026-12-01:kb'));
-  assert.equal(tue.find(x => x.id === 'rt:2026-12-01:cool').time, '6:40');
+test('ランの無い日はコーヒー＋マット6:10・朝食6:30・身じたく6:50・7:10は予備', () => {
+  const app = loadApp({ today: '2026-12-01T06:00:00+09:00' });
+  const tue = norm(app.morningItems({ plan: [{ days: [2], key: 'tue', focus: '背中', run: 'なし', kb: null, note: '' }] }, '2026-12-01'));
+  assert.deepEqual(tue.filter(x => x.id).map(x => x.time), ['昨夜', '6:00', '6:10', '6:30', '6:50']);
+  assert.ok(tue.some(x => x.time === '7:10' && x.name === '予備の時間' && x.id === null));
+  assert.ok(tue.some(x => x.time === '通勤' && x.id === null));
+  assert.equal(tue.find(x => x.name === '家を出る').time, '7:50');
   const sat = norm(app.morningItems(training, '2026-12-05'));
   assert.ok(!sat.some(x => x.id && x.id.startsWith('train:')));
-  assert.equal(sat.find(x => x.id === 'rt:2026-12-05:meal').time, '7:00');
-  assert.ok(sat.some(x => x.name === '英語ルーティン' && x.id === null));
+  assert.equal(sat.find(x => x.id === 'rt:2026-12-05:meal').time, '6:30');
   // 月・木（枠なし）や筋トレデータが無くても落ちない
   assert.equal(norm(app.morningItems(null, '2026-11-30')).filter(x => x.id).length, 5);
 });
@@ -66,7 +72,7 @@ test('並びはいつも朝が先。朝は朝の欄を開き、夜は夜の欄�
 test('チェックしてから開き直しても朝のチェックが消えない（start の後片づけ）', () => {
   const app = loadApp({ today: '2026-12-02T05:30:00+09:00' });
   const ids = norm(app.routineIds(training, '2026-12-02'));
-  assert.equal(ids.length, 11); // 朝6つ＋夜5つ（21:00まで）
+  assert.equal(ids.length, 10); // 朝5つ＋夜5つ（22:00まで）。train: は健康タブ側
   ['caffeine', 'gymend', 'dinner', 'bath', 'yogurt'].forEach(k => assert.ok(ids.includes('rt:2026-12-02:' + k)));
   ids.forEach(id => assert.match(id, /^rt:2026-12-02:[a-z]+$/));
 });
@@ -82,18 +88,19 @@ test('ルーティンは専用のタブ（ホームの次）。バッジは午�
   const nav = app.tabNav('routine', { training }, '2026-12-02');
   assert.ok(nav.indexOf('data-tab="home"') < nav.indexOf('data-tab="routine"') && nav.indexOf('data-tab="routine"') < nav.indexOf('data-tab="eng"'));
   assert.match(nav, /class="tb sel" data-act="tab" data-tab="routine"/);
-  assert.equal(app.routineLeft({ training }, { 'rt:2026-12-02:wake': '2026-12-02' }, '2026-12-02', 6), 7);
+  assert.equal(app.routineLeft({ training }, { 'rt:2026-12-02:wake': '2026-12-02' }, '2026-12-02', 6), 6);
   assert.equal(app.routineLeft({ training }, { 'rt:2026-12-02:bath': '2026-12-02' }, '2026-12-02', 20), 4);
-  assert.equal(app.routineLeft({ training }, {}, '2026-12-02', 22), 0);
+  assert.equal(app.routineLeft({ training }, {}, '2026-12-02', 22), 5);
+  assert.equal(app.routineLeft({ training }, {}, '2026-12-02', 23), 0);
 });
 
-test('夜は21:00までの5つだけチェック、21時より後は時刻だけ', () => {
+test('夜は22:00までの5つだけチェック、22時より後は時刻だけ（2026-12-13〜 23時消灯）', () => {
   const app = loadApp({ today: '2026-12-02T20:00:00+09:00' });
   const it = norm(app.nightItems('2026-12-02'));
-  assert.deepEqual(it.filter(x => x.id).map(x => x.time), ['14:00', '19:00', '19:30', '20:30', '21:00']);
-  assert.ok(it.filter(x => !x.id).every(x => x.time > '21:00'));
+  assert.deepEqual(it.filter(x => x.id).map(x => x.time), ['15:00', '20:00', '20:30', '21:30', '22:00']);
+  assert.ok(it.filter(x => !x.id).every(x => x.time > '22:00'));
   const h = app.nightSec({ training }, '2026-12-02', true);
-  assert.match(h, /済 0\/5・22:00 消灯/);
+  assert.match(h, /済 0\/5・23:00 消灯/);
   assert.match(h, /data-id="rt:2026-12-02:bath"/);
   assert.doesNotMatch(h, /data-id="rt:2026-12-02:[a-z]*"[^>]*>[^<]*<span class="tm">21:40/);
 });

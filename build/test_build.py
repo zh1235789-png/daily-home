@@ -4,7 +4,7 @@ import sys, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import tempfile
-from build import load_sales, load_goals, parse_goals_note, parse_scores, load_picks, load_stocks, load_youtube, parse_due, parse_hub, parse_routines, parse_oet_note
+from build import load_webinars, load_sales, load_goals, parse_goals_note, parse_scores, load_picks, load_stocks, load_youtube, parse_due, parse_hub, parse_routines, parse_oet_note
 
 T = dt.date(2026, 10, 20)
 
@@ -215,6 +215,18 @@ class Scores(unittest.TestCase):
             r = load_sales(p)
             self.assertEqual([x["name"] for x in r["items"]], ["Google AI Pro"])
             self.assertEqual(len(r["items"][0]["sources"]), 1)
+
+
+    def test_webinars(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "webinars.json"
+            self.assertIsNone(load_webinars(p))
+            p.write_text('{"items": [{"date": "2026-12-15", "start": "19:00", "site": "m3", "title": "A", "new": 1},'
+                         ' {"date": "12/15", "site": "m3", "title": "B"}, {"date": "2026-12-15", "site": "x", "title": "C"},'
+                         ' {"date": "2026-12-15", "site": "nikkei"}]}')
+            r = load_webinars(p)
+            self.assertEqual([x["title"] for x in r["items"]], ["A"])
+            self.assertIs(r["items"][0]["new"], True)
 
 
 if __name__ == "__main__":

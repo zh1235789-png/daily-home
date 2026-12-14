@@ -417,6 +417,8 @@ function render() {
     (c.today.length ? '<ul>' + c.today.map(it => taskLi(it, today)).join('') + '</ul>' : '<p class="empty">期限が今日のタスクはありません</p>') +
     (todayEv.length ? '<div class="day today">予定</div>' + todayEv.map(evRow).join('') : ''));
 
+  h += webinarSec(d.webinars, today);
+
   h += sec('✉️ 対応が必要なメール', mailOpen.length,
     mails.length ? '<ul>' + mails.map(m => mailLi(m)).join('') + '</ul>' : '<p class="empty">要対応のメールはありません</p>');
 
@@ -594,6 +596,20 @@ function saleItem(it, today) {
     (it.note ? '<div class="rs">' + esc(it.note) + '</div>' : '') +
     (src.length ? '<div class="tags">' + src.map(x => '<a class="due" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title || '公式') + '</a>').join('') + '</div>' : '') +
     '</div></li>';
+}
+// 今日の予約講演会（webinars.json。毎朝の医療サイトのポイント集めが書く）。today の分だけ時刻順（純粋関数）
+const WEBINAR_SITE = { m3: 'm3', carenet: 'ケアネット', nikkei: '日経メディカル', medpeer: 'メドピア' };
+function webinarList(w, today) {
+  return (w && Array.isArray(w.items) ? w.items : []).filter(it => it && it.date === today)
+    .slice().sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99')));
+}
+function webinarSec(w, today) {
+  const items = webinarList(w, today);
+  if (!items.length) return '';
+  return sec('🎥 今日の講演会', items.length, items.map(it =>
+    '<div class="ev"><span class="t">' + esc(it.start || '') + (it.end ? '–' + esc(it.end) : '') + '</span><span>' + esc(it.title) +
+    ' <span class="meta">· ' + esc(WEBINAR_SITE[it.site] || it.site) + (it.points ? '・' + esc(it.points) : '') + (it.new ? '・今朝予約' : '') + '</span></span></div>').join('') +
+    '<div class="disc">予約済みの講演会。昼11:45・夜17:45のタスクが自動で再生する。</div>');
 }
 function saleSec(sales, today) {
   const items = (sales.items || []).slice().sort((a, b) => (a.status === 'sale' ? 0 : 1) - (b.status === 'sale' ? 0 : 1));

@@ -439,6 +439,33 @@ def load_sales(path):
     return {"updated": data.get("updated"), "items": items}
 
 
+# ---------- 予約した講演会（医療サイト） ----------
+
+WEBINAR_SITES = ("m3", "carenet", "nikkei", "medpeer")
+
+
+def load_webinars(path):
+    """毎朝の m3-daily-todo（医療サイトのポイント集め）が書く webinars.json。
+    形: {"updated": "...", "items": [{"date": "YYYY-MM-DD", "start": "HH:MM", "end": "HH:MM",
+          "site": "m3", "title": "...", "points": "最大200a", "new": true}]}
+    壊れていれば None（ページ側は欄を出さない）。日付で絞るのはページ側。"""
+    data = load_json(path, None)
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        return None
+    items = []
+    for it in data["items"]:
+        if not isinstance(it, dict) or not it.get("title"):
+            continue
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(it.get("date", ""))):
+            continue
+        if it.get("site") not in WEBINAR_SITES:
+            continue
+        x = {k: str(it[k])[:200] for k in ("date", "start", "end", "site", "title", "points") if it.get(k) is not None}
+        x["new"] = bool(it.get("new"))
+        items.append(x)
+    return {"updated": data.get("updated"), "items": items}
+
+
 # ---------- 組み立て・暗号化 ----------
 
 def mail_thread(url):
@@ -502,6 +529,8 @@ def build(today=None):
         "stocks": load_stocks(CONF / "stocks.json"),
         "picks": load_picks(CONF / "picks.json"),
         "sales": load_sales(CONF / "sale.json"),
+        # 今日の予約講演会（毎朝5:30の m3-daily-todo が書く）
+        "webinars": load_webinars(CONF / "webinars.json"),
         # 明日の3つ（毎夕の daily-home-refresh が選ぶ。20:30に build/next3.py がリマインダーへ送る）
         "next3": load_next3(CONF / "next3.json"),
         # 英語・OET・ラン筋トレ・抱負のチェック（端末間で揃える。build/sync_checks.py が書く）

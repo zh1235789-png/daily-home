@@ -91,6 +91,9 @@ if [ "$now_hm" -ge 2140 ] && [ ! -e "$OF_STAMP" ] && [ -z "$(find "$OF_STAMP.fai
 fi
 find "$CONF" -maxdepth 1 -name 'outfit-firsts-*' -mtime +3 -delete 2>/dev/null
 
+# ローカルだけの追加処理（~/bin にあれば。中身は公開しない）
+[ -x "$HOME/bin/aqua_listener_hook.sh" ] && "$HOME/bin/aqua_listener_hook.sh" "$CONF" "$LOG" "$today" "$now_hm"
+
 open_json=$(gh api "repos/$REPO_SLUG/issues?state=open&creator=$OWNER&per_page=30" 2>>"$LOG") || exit 0
 nums() { printf '%s' "$open_json" | jq -r --arg t "$1" '.[] | select(.title == $t) | .number' | grep -E '^[0-9]+$' | tr '\n' ' '; }
 refresh_ids=$(nums refresh)

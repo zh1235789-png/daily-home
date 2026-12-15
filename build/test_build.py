@@ -4,7 +4,7 @@ import sys, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import tempfile
-from build import load_webinars, load_sales, load_goals, parse_goals_note, parse_scores, load_picks, load_stocks, load_youtube, parse_due, parse_hub, parse_routines, parse_oet_note
+from build import load_aqua, load_webinars, load_sales, load_goals, parse_goals_note, parse_scores, load_picks, load_stocks, load_youtube, parse_due, parse_hub, parse_routines, parse_oet_note
 
 T = dt.date(2026, 10, 20)
 
@@ -227,6 +227,21 @@ class Scores(unittest.TestCase):
             r = load_webinars(p)
             self.assertEqual([x["title"] for x in r["items"]], ["A"])
             self.assertIs(r["items"][0]["new"], True)
+
+    def test_aqua(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "aqua.json"
+            self.assertIsNone(load_aqua(p))
+            p.write_text('{"next": "x"}')
+            self.assertIsNone(load_aqua(p))
+            p.write_text('{"until": "2027-02-24", "workdays": [2, 9, "x"], "next": [29, "y", 40],'
+                         ' "lines": ["a", 3], "html": "<p>x</p>"}')
+            r = load_aqua(p)
+            self.assertEqual(r["next"], [29, 40])
+            self.assertEqual(r["workdays"], [2])
+            self.assertEqual(r["lines"], ["a"])
+            self.assertEqual(r["until"], "2027-02-24")
+            self.assertEqual(r["html"], "<p>x</p>")
 
 
 if __name__ == "__main__":

@@ -466,6 +466,27 @@ def load_webinars(path):
     return {"updated": data.get("updated"), "items": items}
 
 
+# ---------- 研究のデータ集め（ローカルのスクリプトが書く） ----------
+
+def load_aqua(path):
+    """ローカルのスクリプトが書く aqua.json（研究のデータ集めの進み具合。症例番号と件数、進捗ページのHTMLだけ）。
+    形: {"updated": "...", "until": "YYYY-MM-DD", "workdays": [2, 3], "next": [29, 40], "lines": ["..."], "html": "<!DOCTYPE html>..."}
+    壊れていれば None（ページ側は欄を出さない）。曜日・期限で出し分けるのはページ側。"""
+    data = load_json(path, None)
+    if not isinstance(data, dict) or not isinstance(data.get("next"), list):
+        return None
+    until = str(data.get("until", ""))
+    html_ = data.get("html")
+    return {
+        "updated": data.get("updated"),
+        "until": until if re.fullmatch(r"\d{4}-\d{2}-\d{2}", until) else None,
+        "workdays": [d for d in data.get("workdays", []) if isinstance(d, int) and 0 <= d <= 6] or [2, 3],
+        "next": [n for n in data["next"] if isinstance(n, int)][:20],
+        "lines": [str(x)[:200] for x in data.get("lines", []) if isinstance(x, str)][:10],
+        "html": html_ if isinstance(html_, str) and len(html_) < 300_000 else None,
+    }
+
+
 # ---------- 組み立て・暗号化 ----------
 
 def mail_thread(url):
@@ -533,6 +554,8 @@ def build(today=None):
         "webinars": load_webinars(CONF / "webinars.json"),
         # 明日の3つ（毎夕の daily-home-refresh が選ぶ。20:30に build/next3.py がリマインダーへ送る）
         "next3": load_next3(CONF / "next3.json"),
+        # 研究のデータ集め（作業日は火水。ローカルのスクリプトが書く。2026-12-15〜）
+        "aqua": load_aqua(CONF / "aqua.json"),
         # 英語・OET・ラン筋トレ・抱負のチェック（端末間で揃える。build/sync_checks.py が書く）
         "sync": load_sync(CONF / "checks_sync.json"),
     }

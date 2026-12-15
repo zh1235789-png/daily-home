@@ -475,14 +475,15 @@ def load_aqua(path):
     data = load_json(path, None)
     if not isinstance(data, dict) or not isinstance(data.get("next"), list):
         return None
+    lst = lambda k: data.get(k) if isinstance(data.get(k), list) else []
     until = str(data.get("until", ""))
     html_ = data.get("html")
     return {
         "updated": data.get("updated"),
         "until": until if re.fullmatch(r"\d{4}-\d{2}-\d{2}", until) else None,
-        "workdays": [d for d in data.get("workdays", []) if isinstance(d, int) and 0 <= d <= 6] or [2, 3],
+        "workdays": [d for d in lst("workdays") if isinstance(d, int) and 0 <= d <= 6] or [2, 3],
         "next": [n for n in data["next"] if isinstance(n, int)][:20],
-        "lines": [str(x)[:200] for x in data.get("lines", []) if isinstance(x, str)][:10],
+        "lines": [str(x)[:200] for x in lst("lines") if isinstance(x, str)][:10],
         "html": html_ if isinstance(html_, str) and len(html_) < 300_000 else None,
     }
 

@@ -242,6 +242,11 @@ class Scores(unittest.TestCase):
             self.assertEqual(r["lines"], ["a"])
             self.assertEqual(r["until"], "2027-02-24")
             self.assertEqual(r["html"], "<p>x</p>")
+            # 配列でない workdays・lines でも止まらない（公開データ全体を止めない）
+            p.write_text('{"next": [1], "workdays": null, "lines": 3}')
+            r = load_aqua(p)
+            self.assertEqual(r["workdays"], [2, 3])
+            self.assertEqual(r["lines"], [])
 
 
 if __name__ == "__main__":

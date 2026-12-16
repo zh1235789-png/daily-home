@@ -742,40 +742,61 @@ function aquaView(a) {
   return '<div class="aqua-view"><div class="aqua-bar"><b>🔬 データ集めの進捗</b><button type="button" class="ghost" data-act="aquaClose">閉じる</button></div>' +
     '<div class="aqua-body"><iframe sandbox="" title="データ集めの進捗" srcdoc="' + esc(a.html) + '"></iframe></div></div>';
 }
-// 🖨 今日の造形（3Dプリンターで作るものリスト）。カスタマイズが残っていれば上から順に1つ、
-// 終わったら本命の作るものから日付で順番に1つ（「〜を買ってから」の物は除く）。残りの物は折りたたみ（純粋関数）
-function printPick(p, today) {
+// 🖨 今日の造形（3Dプリンターで作るものリスト）。時間帯に合う長さの物を順番どおりに割り当てる（2026-12-16〜）
+//   🌙 寝る前に開始（就寝中・約7時間で終わる物）／🏢 仕事の日（月〜金）は出かける前に開始（約10時間まで）／🏠 家にいる間に（3時間まで）
+//   順番：カスタマイズを上から → 本命（日替わりで先頭を回す）。刷れるのはカスタマイズと、未定・「買ってから」の無い本命だけ
+//   📏 準備：未定がある本命を日替わりで1つ（測る・決める）（純粋関数）
+function printHours(t) {
+  const s = String(t || '');
+  let max = null;
+  s.replace(/([0-9.]+)\s*(分|時間)?/g, (m, n, u) => { const h = parseFloat(n) / (u === '分' ? 60 : 1); if (!isNaN(h)) max = max == null ? h : Math.max(max, h); return m; });
+  if (max != null && !/時間/.test(s) && /分/.test(s)) max = Math.max(max, 0);
+  return max;
+}
+function printDay(today) { const q = String(today).split('-').map(Number); return Math.floor(Date.UTC(q[0], q[1] - 1, q[2]) / 86400000); }
+function rot(arr, k) { if (!arr.length) return arr; const i = ((k % arr.length) + arr.length) % arr.length; return arr.slice(i).concat(arr.slice(0, i)); }
+function printPlan(p, today) {
   const items = (p && Array.isArray(p.items)) ? p.items.filter(x => x && x.name && !x.done) : [];
   if (!items.length) return null;
+  const day = printDay(today), dow = ((day + 4) % 7 + 7) % 7; // 0=日
   const custom = items.filter(x => x.group === 'custom');
-  if (custom.length) return { pick: custom[0], rest: items.filter(x => x !== custom[0]) };
-  const ready = items.filter(x => x.group === 'main' && !x.wait);
-  const pool = ready.length ? ready : items;
-  const q = String(today).split('-').map(Number);
-  const day = Math.floor(Date.UTC(q[0], q[1] - 1, q[2]) / 86400000);
-  const pick = pool[((day % pool.length) + pool.length) % pool.length];
-  return { pick: pick, rest: items.filter(x => x !== pick) };
+  const mainOk = rot(items.filter(x => x.group === 'main' && !x.wait && !(x.todo && x.todo.length)), day);
+  const order = custom.concat(mainOk);
+  const used = new Set();
+  const take = (lo, hi) => { const it = order.find(x => !used.has(x) && printHours(x.time) != null && printHours(x.time) > lo && printHours(x.time) <= hi); if (it) used.add(it); return it || null; };
+  const plan = { night: take(2, 7.5), out: null, home: null, prep: null, workday: dow >= 1 && dow <= 5 };
+  if (plan.workday) plan.out = take(2, 11);
+  plan.home = take(0, 3);
+  const prep = rot(items.filter(x => x.group === 'main' && !x.wait && x.todo && x.todo.length), day);
+  plan.prep = prep[0] || null;
+  plan.rest = items.filter(x => x !== plan.night && x !== plan.out && x !== plan.home && x !== plan.prep);
+  return plan;
+}
+function printRow(label, it) {
+  const meta = [it.time ? '⏱ ' + esc(it.time) + (it.time_est ? '（推定）' : '') : '', it.material ? '🧵 ' + esc(it.material) : ''].filter(Boolean).join('　');
+  return '<li><span class="meta">' + label + '</span><br><b>' + esc(it.name) + '</b>' + (it.group === 'custom' ? '（カスタマイズ）' : '') +
+    (meta ? '<br><span class="meta">' + meta + '</span>' : '') + '</li>';
 }
 function printSec(p, today) {
-  const r = printPick(p, today);
+  const r = printPlan(p, today);
   if (!r) return '';
-  const it = r.pick;
   const total = p.items.filter(x => x && x.name).length;
   const done = p.items.filter(x => x && x.name && x.done).length;
-  const meta = [it.material ? '🧵 ' + esc(it.material) : '', it.time ? '⏱ ' + esc(it.time) + (it.time_est ? '（推定）' : '') : ''].filter(Boolean).join('　');
-  const next = it.group === 'custom'
-    ? '<p>次の一歩：モデルを開いてスライス → 1層目を見届ける</p>'
-    : (it.todo && it.todo.length
-      ? '<p>次の一歩：先に決める・測る</p><ul>' + it.todo.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>'
-      : '<p>次の一歩：設計するかモデルを探す（Claudeに「' + esc(it.name) + 'を設計して」）</p>');
+  let rows = '';
+  if (r.night) rows += printRow('🌙 寝る前に開始（就寝中・約7時間まで）', r.night);
+  if (r.out) rows += printRow('🏢 出かける前に開始（約10時間まで）', r.out);
+  if (r.home) rows += printRow('🏠 家にいる間に（3時間まで）', r.home);
+  if (r.prep) rows += '<li><span class="meta">📏 準備（先に決める・測る）</span><br><b>' + esc(r.prep.name) + '</b>' +
+    (r.prep.time ? '　<span class="meta">⏱ ' + esc(r.prep.time) + (r.prep.time_est ? '（推定）' : '') + '</span>' : '') +
+    '<ul>' + r.prep.todo.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul></li>';
+  if (!rows) rows = '<li>今すぐ刷れる物はありません（残りは長い物か、買ってからの物）</li>';
   const rest = r.rest.length
     ? '<details><summary class="meta" style="text-align:left">ほかの残り ' + r.rest.length + '</summary><ul>' +
       r.rest.map(x => '<li>' + esc(x.name) + (x.time ? '　⏱ ' + esc(x.time) : '') + (x.wait ? '（買ってから）' : '') + '</li>').join('') + '</ul></details>'
     : '';
-  return sec('🖨 今日の造形', null,
-    '<p><b>' + esc(it.name) + '</b>' + (it.group === 'custom' ? '（P2Sのカスタマイズ）' : '') + '</p>' +
-    (meta ? '<p class="meta" style="text-align:left">' + meta + '</p>' : '') + next + rest +
-    '<div class="disc">造形済み ' + done + '/' + total + '。刷ったらObsidian「3Dプリンターで作るものリスト」で✓（チャットで「〇〇を刷った」でも可）</div>');
+  return sec('🖨 今日の造形', null, '<ul>' + rows + '</ul>' + rest +
+    '<div class="disc">長い物（約10時間超え）は部品に分けて、1枚ずつ夜か出かける前に。造形済み ' + done + '/' + total +
+    '。刷ったらObsidian「3Dプリンターで作るものリスト」で✓（チャットで「〇〇を刷った」でも可）</div>');
 }
 function saleSec(sales, today) {
   const items = (sales.items || []).slice().sort((a, b) => (a.status === 'sale' ? 0 : 1) - (b.status === 'sale' ? 0 : 1));

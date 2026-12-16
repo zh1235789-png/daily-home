@@ -3,26 +3,48 @@ import assert from 'node:assert/strict';
 import { loadApp } from './harness.mjs';
 
 const app = loadApp({ today: '2026-12-16T09:00:00+09:00' });
-const mk = (o) => Object.assign({ group: 'main', done: false, material: null, time: null, todo: [], wait: null }, o);
+const mk = (o) => Object.assign({ group: 'main', done: false, material: null, time: null, time_est: false, todo: [], wait: null }, o);
+const C = [
+  mk({ group: 'custom', name: 'プープ', time: '約7時間', material: 'PETG 黒系', done: true }),
+  mk({ group: 'custom', name: '工具箱', time: '約6.5時間', material: 'PETG<b>' }),
+  mk({ group: 'custom', name: '持ち手', time: '30分〜1時間', time_est: true }),
+  mk({ group: 'custom', name: '乾燥剤', time: '1〜2時間', time_est: true }),
+  mk({ name: 'ペン立て', time: '5〜8時間', time_est: true }),
+  mk({ name: 'スツール', time: '40〜80時間' }),
+  mk({ name: '名刺', time: '5〜8時間', todo: ['枚数を<決める>'] }),
+  mk({ name: '台', time: '28〜45時間', wait: 'Mac mini を買ってから' }),
+];
 
-test('カスタマイズが残っていれば上から順に1つ', () => {
-  const p = { items: [mk({ group: 'custom', name: 'プープ<b>', done: true }), mk({ group: 'custom', name: '工具箱', material: 'PETG 黒系' }), mk({ name: '台' })] };
-  const h = app.printSec(p, '2026-12-16');
-  assert.match(h, /<b>工具箱<\/b>（P2Sのカスタマイズ）/);
-  assert.match(h, /PETG 黒系/);
-  assert.match(app.printSec({ items: [mk({ name: 'q', time: '5〜8時間', time_est: true })] }, '2026-12-16'), /⏱ 5〜8時間（推定）/);
-  assert.match(h, /造形済み 1\/3/);
-  assert.ok(!h.includes('プープ<b>'));
+test('時間の読み取り', () => {
+  assert.equal(app.printHours('約6.5時間'), 6.5);
+  assert.equal(app.printHours('30分〜1時間'), 1);
+  assert.equal(app.printHours('40分'), 40 / 60);
+  assert.equal(app.printHours('10〜15時間'), 15);
+  assert.equal(app.printHours(null), null);
 });
 
-test('カスタマイズが終われば本命から日替わり。買ってからの物は選ばない', () => {
-  const p = { items: [mk({ group: 'custom', name: 'c', done: true }), mk({ name: 'A', todo: ['幅を測る'] }), mk({ name: 'B' }), mk({ name: 'W', wait: 'Mac mini を買ってから' })] };
-  const seen = new Set();
-  for (let i = 10; i < 20; i++) seen.add(app.printPick(p, '2026-12-' + i).pick.name);
-  assert.deepEqual([...seen].sort(), ['A', 'B']);
-  const h = app.printSec({ items: [mk({ name: 'A', todo: ['幅を<測る>'] })] }, '2026-12-16');
-  assert.match(h, /先に決める・測る/);
-  assert.match(h, /幅を&lt;測る&gt;/);
+test('平日：夜・出かける前・家にいる間に順番どおり割り当て', () => {
+  const r = app.printPlan({ items: C }, '2026-12-16'); // 水曜
+  assert.equal(r.night.name, '工具箱');
+  assert.equal(r.out.name, 'ペン立て');
+  assert.equal(r.home.name, '持ち手');
+  assert.equal(r.prep.name, '名刺');
+  const h = app.printSec({ items: C }, '2026-12-16');
+  assert.match(h, /寝る前に開始/);
+  assert.match(h, /出かける前に開始/);
+  assert.match(h, /枚数を&lt;決める&gt;/);
+  assert.match(h, /⏱ 30分〜1時間（推定）/);
+  assert.ok(!h.includes('PETG<b>'));
+  assert.match(h, /造形済み 1\/8/);
+  assert.match(h, /台　⏱ 28〜45時間（買ってから）/);
+});
+
+test('土日は出かける前の欄を出さない。長い物・買ってからの物は割り当てない', () => {
+  const r = app.printPlan({ items: C }, '2026-12-19'); // 土曜
+  assert.equal(r.out, null);
+  const names = [r.night, r.home].filter(Boolean).map(x => x.name);
+  assert.ok(!names.includes('スツール') && !names.includes('台'));
+  assert.ok(!app.printSec({ items: C }, '2026-12-19').includes("出かける前に開始"));
 });
 
 test('全部済み・データなしなら欄を出さない', () => {

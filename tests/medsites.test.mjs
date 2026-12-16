@@ -43,10 +43,15 @@ test('全画面：グラフ・交換ライン・プラチナ・作業ログ・�
   assert.ok(!h.includes('Amazon<b>'));
   assert.match(h, /m3 プラチナまで あと120a/);
   assert.match(h, /本日のクイズ: 正解&lt;script&gt;/);
-  assert.match(h, /昼：視聴完了・アンケート回答/);
+  assert.match(h, /✅ 昼：視聴完了・アンケート回答/);
   assert.match(h, /夜の講演.*まだ/);
   assert.equal((h.match(/ランチ講演/g) || []).length, 1);
-  assert.match(h, /IO-IO RCC/);
+  assert.match(h, /class="cal"/);
+  assert.equal((h.match(/data-act="medday"/g) || []).length, 7);
+  assert.match(h, /12:30 m3<\/span>/);
+  assert.match(h, /chip timed ms-m3 done/);
+  assert.match(h, /16:00 CN/);
+  assert.ok(!h.includes('IO-IO RCC'));
   assert.ok(!h.includes('遠い講演'));
   assert.match(h, /data-act="medClose"/);
 });
@@ -54,7 +59,7 @@ test('全画面：グラフ・交換ライン・プラチナ・作業ログ・�
 test('全画面：ログが無い・ポイントだけでも壊れない', () => {
   const h = app.medView({ points: m.points }, null, '2026-12-16');
   assert.match(h, /今日の記録はまだありません/);
-  assert.match(h, /今日の講演会はありません/);
+  assert.match(h, /講演会はありません/);
   assert.equal(app.medView(null, w, '2026-12-16'), '');
 });
 
@@ -62,4 +67,16 @@ test('同じ題名でも時刻・サイトが違う講演会は隠さない', ()
   const w2 = { items: [{ date: '2026-12-16', start: '12:30', site: 'm3', title: 'ランチ講演' }, { date: '2026-12-16', start: '19:00', site: 'm3', title: 'ランチ講演' }] };
   const h = app.medView(m, w2, '2026-12-16');
   assert.equal((h.match(/ランチ講演/g) || []).length, 2);
+});
+
+test('講演会カレンダー：押した日の一覧が出る（今日以外は視聴結果の行なし）', () => {
+  const days = app.medCalDays(w, m.log.watch, '2026-12-16');
+  assert.equal(days.length, 7);
+  assert.equal(days[0].items.length, 2);
+  assert.equal(days[0].items[0].result, '視聴完了・アンケート回答');
+  assert.equal(days[3].items[0].title, 'IO-IO RCC');
+  const h = app.medCal(w, m.log.watch, '2026-12-16', '2026-12-19');
+  assert.match(h, /12\/19（土）　1件/);
+  assert.match(h, /IO-IO RCC/);
+  assert.ok(!h.includes('まだ（昼'));
 });

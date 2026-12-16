@@ -107,6 +107,9 @@ button.cd.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent)
 .med-ax { display: flex; justify-content: space-between; font-size: 10px; color: var(--sub); }
 .med-pg { height: 6px; background: var(--chip); border-radius: 99px; overflow: hidden; margin: 4px 0 2px; }
 .med-pg i { display: block; height: 100%; background: var(--green); }
+.chip.ms-m3 { background: var(--acc-bg); } .chip.ms-carenet { background: var(--amber-bg); } .chip.ms-nikkei { background: var(--chip); }
+.chip.done { text-decoration: line-through; opacity: .6; }
+.aqua-body .calday .ev .t { width: 44px; }
 .med-site { font-weight: 700; font-size: 13px; margin: 10px 0 2px; }
 .aqua-body section { margin: 12px 14px; }
 .aqua-view iframe { width: 100%; height: 100%; border: 0; display: block; }
@@ -667,21 +670,52 @@ function medView(m, w, today) {
   h += sec('今朝のポイント集め', null, mo
     ? '<p>' + esc(mo.time || '') + '　' + esc(mo.summary || '') + '</p>' + (mo.sites || []).map(x => '<div class="med-site">' + esc(MED_NAME[x.site] || x.site) + '</div><ul>' + x.lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>').join('')
     : '<p class="empty">今日の記録はまだありません（毎朝5:35ごろ）</p>');
-  const watched = lg ? lg.watch || [] : [];
-  const todayW = webinarList(w, today);
-  const upcoming = (w && Array.isArray(w.items) ? w.items : []).filter(it => it && it.date > today && it.date <= addDays(today, 7))
-    .slice().sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
-  const wl = it => '<div class="ev"><span class="t">' + esc(it.start || '') + '</span><span>' + esc(it.title) + ' <span class="meta">· ' + esc(WEBINAR_SITE[it.site] || it.site || '') + (it.points ? '・' + esc(it.points) : '') + '</span>' +
-    (it.result ? '<br><span class="meta">' + esc((it.slot ? it.slot + '：' : '') + it.result) + '</span>' : '') + '</span></div>';
-  const key = x => [x.site || '', x.start || '', x.title].join('|');
-  const done = watched.map(key);
-  h += sec('🎥 講演会', null,
-    '<div class="day today">今日</div>' + (todayW.length || watched.length
-      ? watched.map(wl).join('') + todayW.filter(it => done.indexOf(key(it)) < 0).map(it => wl(Object.assign({}, it, { result: 'まだ（昼11:45・夜17:45のタスクが再生）' }))).join('')
-      : '<p class="empty">今日の講演会はありません</p>') +
-    (upcoming.length ? '<div class="day">これから7日</div>' + upcoming.map(it => wl(Object.assign({}, it, { start: md(it.date) + ' ' + (it.start || '') }))).join('') : ''));
+  h += sec('🎥 講演会', null, medCal(w, lg ? lg.watch || [] : [], today));
   return '<div class="aqua-view"><div class="aqua-bar"><b>💰 医療サイト</b><button type="button" class="ghost" data-act="medClose">閉じる</button></div>' +
     '<div class="aqua-body">' + h + '</div></div>';
+}
+// 講演会のカレンダー（今日から7日）。マスに「時刻＋サイト」、押した日の一覧を下に。今日は視聴結果も（純粋関数）
+const MED_SHORT = { m3: 'm3', carenet: 'CN', nikkei: '日経', medpeer: 'MP' };
+function medCalDays(w, watched, today) {
+  const items = (w && Array.isArray(w.items) ? w.items : []).filter(it => it && it.title);
+  const key = x => [x.site || '', x.start || '', x.title].join('|');
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(today, i);
+    let list = items.filter(it => it.date === date);
+    if (date === today) {
+      const done = {};
+      (watched || []).forEach(x => { done[key(x)] = x; });
+      list = list.map(it => done[key(it)] ? Object.assign({}, it, { result: done[key(it)].result, slot: done[key(it)].slot }) : it);
+      (watched || []).forEach(x => { if (!list.some(it => key(it) === key(x))) list.push(x); });
+    }
+    days.push({ date: date, items: list.slice().sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99'))) });
+  }
+  return days;
+}
+function medCal(w, watched, today, pick) {
+  const days = medCalDays(w, watched, today);
+  const want = pick !== undefined ? pick : R.medSel;
+  const sel = days.some(d => d.date === want) ? want : today;
+  let h = '<div class="cal">';
+  days.forEach(d => {
+    const dow = new Date(d.date + 'T00:00:00Z').getUTCDay();
+    const chips = d.items.map(it => '<span class="chip timed ms-' + esc(it.site || '') + (it.result ? ' done' : '') + '">' + esc(it.start || '') + ' ' + esc(MED_SHORT[it.site] || it.site || '') + '</span>');
+    h += '<button type="button" class="cd' + (d.date === today ? ' today' : '') + (d.date === sel ? ' sel' : '') +
+      (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '') + '" data-act="medday" data-date="' + d.date + '" aria-label="' + md(d.date) + 'の講演会">' +
+      '<span class="dh">' + wd(d.date) + '</span><span class="dn">' + (+d.date.slice(8)) + '</span>' +
+      chips.slice(0, 4).join('') + (chips.length > 4 ? '<span class="more">+' + (chips.length - 4) + '</span>' : '') + '</button>';
+  });
+  h += '</div>';
+  const d = days.filter(x => x.date === sel)[0];
+  h += '<div class="calday"><div class="day' + (sel === today ? ' today' : '') + '">' + md(sel) + '（' + wd(sel) + '）' + (sel === today ? ' 今日' : '') + '　' + d.items.length + '件</div>';
+  if (!d.items.length) h += '<p class="empty">講演会はありません</p>';
+  d.items.forEach(it => {
+    h += '<div class="ev"><span class="t">' + esc(it.start || '') + (it.end ? '<br>' + esc(it.end) : '') + '</span><span>' + esc(it.title) +
+      '<br><span class="meta">' + esc(WEBINAR_SITE[it.site] || it.site || '') + (it.points ? '・' + esc(it.points) : '') + (it.new ? '・今朝予約' : '') + '</span>' +
+      (sel === today ? '<br><span class="meta">' + (it.result ? '✅ ' + esc((it.slot ? it.slot + '：' : '') + it.result) : 'まだ（昼11:45・夜17:45のタスクが再生）') + '</span>' : '') + '</span></div>';
+  });
+  return h + '</div><div class="disc">m3＝m3.com・CN＝ケアネット・日経＝日経メディカル。予約済みの講演会を自動で再生する。</div>';
 }
 // 研究のデータ集め（aqua.json）。作業日（火・水）は今日の症例、ほかの日は1行だけ。期限（until）を過ぎたら出さない（純粋関数）
 function aquaDow(today) { const p = String(today).split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay(); }
@@ -1166,7 +1200,7 @@ function updateBar() {
 // ---------- 更新ボタン ----------
 // ボタン → 本人のトークンで GitHub に title=refresh の issue を立てる → Mac が1分おきに拾って更新・push。
 // ページは data.enc.json を読み直し、Mac が書いた refresh（段階とメッセージ）を表示する。
-const R = { pressed: 0, req: 0, timer: null, msg: '', err: false, showToken: false, calSel: '', aqua: false, med: false };
+const R = { pressed: 0, req: 0, timer: null, msg: '', err: false, showToken: false, calSel: '', aqua: false, med: false, medSel: '' };
 const REPO_API = 'https://api.github.com/repos/zh1235789-png/daily-home/issues';
 const WAIT_MS = 7 * 60 * 1000;
 
@@ -1311,6 +1345,7 @@ async function onAppClick(ev) {
   else if (act === 'aquaClose') { R.aqua = false; render(); }
   else if (act === 'med') { R.med = true; render(); }
   else if (act === 'medClose') { R.med = false; render(); }
+  else if (act === 'medday') { R.medSel = b.dataset.date; render(); }
   else if (act === 'settings') { R.showToken = !R.showToken; render(); }
   else if (act === 'closeToken') { R.showToken = false; render(); }
   else if (act === 'clearToken') { S.gh = ''; save(); R.showToken = false; R.msg = 'トークンを消しました'; R.err = false; render(); }

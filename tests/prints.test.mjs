@@ -39,12 +39,13 @@ test('平日：夜・出かける前・家にいる間に順番どおり割り�
   assert.match(h, /台　⏱ 28〜45時間（買ってから）/);
 });
 
-test('土日は出かける前の欄を出さない。長い物・買ってからの物は割り当てない', () => {
-  const r = app.printPlan({ items: C }, '2026-12-19'); // 土曜
+test('日曜は出かける前の欄を出さない（月〜土は出す）。長い物・買ってからの物は割り当てない', () => {
+  const r = app.printPlan({ items: C }, '2026-12-20'); // 日曜
   assert.equal(r.out, null);
   const names = [r.night, r.home].filter(Boolean).map(x => x.name);
   assert.ok(!names.includes('スツール') && !names.includes('台'));
-  assert.ok(!app.printSec({ items: C }, '2026-12-19').includes("出かける前に開始"));
+  assert.ok(!app.printSec({ items: C }, '2026-12-20').includes("出かける前に開始"));
+  assert.ok(app.printPlan({ items: C }, '2026-12-19').workday); // 土曜も仕事の日
 });
 
 test('全部済み・データなしなら欄を出さない', () => {

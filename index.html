@@ -792,7 +792,7 @@ function aquaView(a) {
     '<div class="aqua-body"><iframe sandbox="" title="データ集めの進捗" srcdoc="' + esc(a.html) + '"></iframe></div></div>';
 }
 // 🖨 今日の造形（3Dプリンターで作るものリスト）。時間帯に合う長さの物を順番どおりに割り当てる（2026-12-16〜）
-//   🌙 寝る前に開始（就寝中・約7時間で終わる物）／🏢 仕事の日（月〜金）は出かける前に開始（約10時間まで）／🏠 家にいる間に（3時間まで）
+//   🌙 寝る前に開始（就寝中・約7時間で終わる物）／🏢 仕事の日（月〜土）は出かける前に開始（約10時間まで）／🏠 家にいる間に（3時間まで）
 //   順番：カスタマイズを上から → 本命（日替わりで先頭を回す）。刷れるのはカスタマイズと、未定・「買ってから」の無い本命だけ
 //   📏 準備：未定がある本命を日替わりで1つ（測る・決める）（純粋関数）
 function printHours(t) {
@@ -813,7 +813,7 @@ function printPlan(p, today) {
   const order = custom.concat(mainOk);
   const used = new Set();
   const take = (lo, hi) => { const it = order.find(x => !used.has(x) && printHours(x.time) != null && printHours(x.time) > lo && printHours(x.time) <= hi); if (it) used.add(it); return it || null; };
-  const plan = { night: take(2, 7.5), out: null, home: null, prep: null, workday: dow >= 1 && dow <= 5 };
+  const plan = { night: take(2, 7.5), out: null, home: null, prep: null, workday: dow >= 1 && dow <= 6 };
   if (plan.workday) plan.out = take(2, 11);
   plan.home = take(0, 3);
   const prep = rot(items.filter(x => x.group === 'main' && !x.wait && x.todo && x.todo.length), day);

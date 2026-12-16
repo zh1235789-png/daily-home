@@ -684,6 +684,14 @@ function medView(m, w, today) {
   return '<div class="aqua-view"><div class="aqua-bar"><b>💰 医療サイト</b><button type="button" class="ghost" data-act="medClose">閉じる</button></div>' +
     '<div class="aqua-body">' + h + '</div></div>';
 }
+// 全画面ページの中で描き直すとき、スクロール位置を保つ（描き直しで中身が入れ替わり先頭に戻るのを防ぐ）
+function keepViewScroll(fn) {
+  const v = document.querySelector('.aqua-body');
+  const y = v ? v.scrollTop : 0;
+  fn();
+  const n = document.querySelector('.aqua-body');
+  if (n) n.scrollTop = y;
+}
 // 講演会のカレンダー（今日から7日）。マスに「時刻＋サイト」、押した日の一覧を下に。今日は視聴結果も（純粋関数）
 const MED_SHORT = { m3: 'm3', carenet: 'CN', nikkei: '日経', medpeer: 'MP' };
 function medCalDays(w, watched, today) {
@@ -1411,7 +1419,7 @@ async function onAppClick(ev) {
   else if (act === 'aquaClose') { R.aqua = false; render(); }
   else if (act === 'med') { R.med = true; render(); }
   else if (act === 'medClose') { R.med = false; render(); }
-  else if (act === 'medday') { R.medSel = b.dataset.date; render(); }
+  else if (act === 'medday') { R.medSel = b.dataset.date; keepViewScroll(render); }
   else if (act === 'settings') { R.showToken = !R.showToken; render(); }
   else if (act === 'closeToken') { R.showToken = false; render(); }
   else if (act === 'clearToken') { S.gh = ''; save(); R.showToken = false; R.msg = 'トークンを消しました'; R.err = false; render(); }

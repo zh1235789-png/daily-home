@@ -105,3 +105,17 @@ test('講演会の円の目安：表記ごとの換算と高単価の印', () =>
   assert.ok(h.indexOf('>高い') < h.indexOf('>安い'));
   assert.match(app.webinarSec(w2, '2026-12-16', r), /💰約200円/);
 });
+
+test('医療サイト：1か月（直近30日）に獲得したポイントの合計をホームと詳しいページに出す', () => {
+  const app = loadApp();
+  const m30 = { from: '2026-11-17', first: '2026-12-15', total: 635.8, sites: {
+    m3: { yen: 271.7, pt: 85 }, medpeer: { yen: 129.6, pt: 144 }, carenet: { yen: 53.3, pt: 53.3 }, nikkei: { yen: 181.2, pt: 181.2 } } };
+  const m = { points: { yesterday: 424, week: 636, month: 636, days: [], balances: [], month30: m30 } };
+  assert.match(app.medSec(m, '2026-12-16'), /1か月（直近30日）の獲得 <b>約636円<\/b>/);
+  const v = app.medView(m, { items: [] }, '2026-12-16');
+  assert.match(v, /合計 約636円/);
+  assert.match(v, /m3\.com　<b>\+85p<\/b>（850アクション相当）/);
+  assert.match(v, /MedPeer　<b>\+144pt<\/b>/);
+  assert.match(v, /12\/14 からなので/);
+  assert.equal(app.medMonth30(null), '');
+});

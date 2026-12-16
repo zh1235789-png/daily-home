@@ -667,11 +667,24 @@ function medSec(m, today) {
   const p = m.points;
   const tot = p ? (p.balances || []).filter(b => typeof b.value === 'number').reduce((a, b) => a + b.value, 0) : 0;
   const head = p ? '<p>昨日 <b>' + yen(p.yesterday) + '</b>　今週 ' + yen(p.week) + '　今月 ' + yen(p.month) +
+    (p.month30 ? '<br>1か月（直近30日）の獲得 <b>' + yen(p.month30.total) + '</b>' : '') +
     (tot ? '<br>残高 全サイト合計 <b>' + yen(tot) + '</b>' : '') + '</p>' : '';
   const mo = m.log && m.log.date === today && m.log.morning;
   const line = mo ? '<p class="meta" style="text-align:left">今朝 ' + esc(mo.time || '') + '：' + esc(mo.summary || '') + '</p>'
     : '<p class="meta" style="text-align:left">今朝のポイント集めの記録はまだありません</p>';
   return sec('💰 医療サイト', null, head + line + '<button type="button" class="ghost" data-act="med">📊 詳しく見る</button>');
+}
+// 直近30日に獲得したポイントの合計（サイトごとに交換に使えるポイント数と円）（純粋関数）
+const MED_UNIT = { m3: 'p', medpeer: 'pt', carenet: 'pt', nikkei: 'pt' };
+function medMonth30(m) {
+  if (!m) return '';
+  const rows = Object.keys(MED_NAME).filter(k => m.sites && m.sites[k]).map(k => {
+    const x = m.sites[k];
+    return '<li>' + esc(MED_NAME[k]) + '　<b>+' + Math.round(x.pt).toLocaleString('ja-JP') + MED_UNIT[k] + '</b>' +
+      (k === 'm3' ? '（' + Math.round(x.pt * 10).toLocaleString('ja-JP') + 'アクション相当）' : '') + '　' + yen(x.yen) + '</li>';
+  });
+  return '<div class="med-site">1か月（直近30日）の獲得 合計 ' + yen(m.total) + '</div><ul>' + rows.join('') + '</ul>' +
+    (m.first && m.from && m.first > addDays(m.from, 1) ? '<p class="meta" style="text-align:left">記録は ' + esc(md(addDays(m.first, -1))) + ' からなので、30日に満たない分だけ</p>' : '');
 }
 // 全画面のページ：増分の棒グラフ（直近14日）・残高と交換ライン・今朝の作業・講演会（予約と視聴結果）
 function medView(m, w, today) {
@@ -687,6 +700,7 @@ function medView(m, w, today) {
         '<div class="med-ax"><span>' + esc(md(days[0].date)) + '</span><span>最大 ' + yen(mx) + '</span><span>' + esc(md(days[days.length - 1].date)) + '</span></div>' +
         '<ul>' + days.slice().reverse().slice(0, 7).map(d => '<li>' + esc(md(d.date)) + '　<b>' + yen(d.total) + '</b> <span class="meta">' +
           Object.keys(MED_NAME).filter(k => d.sites && d.sites[k]).map(k => esc(MED_NAME[k]) + ' ' + Math.round(d.sites[k])).join('・') + '</span></li>').join('') + '</ul>' : '') +
+      medMonth30(p.month30) +
       '<div class="disc">毎朝の残高の差＝前日までに稼いだ分。' + esc(p.rate_note || '円は交換したときの目安') + '。</div>');
     const bs = (p.balances || []).filter(b => typeof b.value === 'number');
     const sum = bs.reduce((a, b) => a + b.value, 0);

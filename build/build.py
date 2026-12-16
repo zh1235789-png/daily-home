@@ -479,6 +479,16 @@ def _strs(xs, n=40, w=300):
     return [str(x)[:w] for x in (xs if isinstance(xs, list) else []) if isinstance(x, str) and x.strip()][:n]
 
 
+def _month30(m):
+    """直近30日に獲得した分（med_points.py export の month30）。形が違えば None。"""
+    if not isinstance(m, dict) or _num(m.get("total")) is None:
+        return None
+    sites = m.get("sites") if isinstance(m.get("sites"), dict) else {}
+    return {"from": str(m.get("from") or "")[:10], "first": str(m.get("first") or "")[:10], "total": _num(m["total"]),
+            "sites": {k: {"yen": _num(v.get("yen")) or 0, "pt": _num(v.get("pt")) or 0}
+                      for k, v in sites.items() if k in MED_SITES and isinstance(v, dict)}}
+
+
 def load_medsites(points_path, log_path):
     """~/bin/med_points.py が書く medpoints.json（残高・日々の増分）と、
     朝のポイント集め・昼夜の講演会視聴のタスクが書く medsites_log.json（その日の作業の要約）。
@@ -511,7 +521,7 @@ def load_medsites(points_path, log_path):
         out["points"] = {"updated": pts.get("updated"), "last": str(pts.get("last", "")),
                          "yesterday": _num(pts.get("yesterday")), "week": _num(pts.get("week")),
                          "prev_week": _num(pts.get("prev_week")), "month": _num(pts.get("month")),
-                         "days": days, "balances": bal,
+                         "days": days, "balances": bal, "month30": _month30(pts.get("month30")),
                          "m3_plat_remain": _num(pts.get("m3_plat_remain")),
                          "m3_rank": str(pts.get("m3_rank") or "")[:10],
                          "m3_value_platinum": _num(pts.get("m3_value_platinum")),

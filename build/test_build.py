@@ -241,7 +241,13 @@ class Scores(unittest.TestCase):
             self.assertEqual([b["site"] for b in r["points"]["balances"]], ["m3"])
             self.assertEqual(r["points"]["balances"][0]["points"], 3046)
             self.assertEqual(r["points"]["m3_rank"], "ブロンズ")
+            self.assertIsNone(r["points"]["month30"])
             self.assertNotIn("log", r)
+            pp.write_text('{"last": "2026-12-16", "days": [], "month30": {"from": "2026-11-17", "first": "2026-12-15", "total": 635.8,'
+                          ' "sites": {"m3": {"yen": 271.7, "pt": 85}, "zzz": {"yen": 1, "pt": 1}, "medpeer": "x"}}}')
+            m30 = load_medsites(pp, lp)["points"]["month30"]
+            self.assertEqual(m30["total"], 635.8)
+            self.assertEqual(m30["sites"], {"m3": {"yen": 271.7, "pt": 85}})
             lp.write_text('{"date": "2026-12-16", "morning": {"time": "05:41:00", "summary": "s",'
                           ' "sites": [{"site": "m3", "lines": ["a", 3]}, {"site": "q", "lines": ["b"]}]},'
                           ' "watch": [{"slot": "昼", "title": "T", "result": "済"}, {"slot": "夜"}]}')

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadApp } from './harness.mjs';
+import { loadApp, norm } from './harness.mjs';
 
 const app = loadApp({ today: '2026-12-16T09:00:00+09:00' });
 const mk = (o) => Object.assign({ group: 'main', done: false, material: null, time: null, time_est: false, todo: [], wait: null }, o);
@@ -52,4 +52,58 @@ test('全部済み・データなしなら欄を出さない', () => {
   assert.equal(app.printSec({ items: [mk({ name: 'x', done: true })] }, '2026-12-16'), '');
   assert.equal(app.printSec(null, '2026-12-16'), '');
   assert.equal(app.printSec({ items: 'bad' }, '2026-12-16'), '');
+});
+
+// ---------- 🖨 3Dプリンターのページ ----------
+const P = {
+  items: [mk({ id: 'aaaaaaaaaa', group: 'custom', name: 'プープ', time: '約7時間' }), mk({ id: 'bbbbbbbbbb', name: '台<b>', todo: ['高さ'], done: true })],
+  buys: [{ id: 'cccccccccc', parent: '台<b>', text: 'ゴム脚', done: false }, { id: 'dddddddddd', parent: 'P2Sの道具', text: 'ノギス<x>', done: true }],
+  guide: '<html><head></head><body><th>造形</th><input data-ck="x"></body></html>',
+};
+
+test('表示：端末で変えて未反映の間は端末の値、反映後はノートの値', () => {
+  const st = (o) => Object.assign({ checks: {}, sync: {}, gh: 'tok' }, o);
+  assert.equal(app.pDone(st({}), {}, 'aaaaaaaaaa', false), false);
+  assert.equal(app.pDone(st({ checks: { aaaaaaaaaa: '2026-12-16' }, sync: { aaaaaaaaaa: 0 } }), {}, 'aaaaaaaaaa', false), true); // 送る前
+  assert.equal(app.pDone(st({ checks: { aaaaaaaaaa: '2026-12-16' }, sync: { aaaaaaaaaa: 70 } }), { sync: {} }, 'aaaaaaaaaa', false), true); // 送ったが未反映
+  assert.equal(app.pDone(st({ checks: {}, sync: { bbbbbbbbbb: 0 } }), {}, 'bbbbbbbbbb', true), false); // ノート済みを外した
+  assert.equal(app.pDone(st({ checks: {}, sync: { aaaaaaaaaa: 70 } }), { sync: { aaaaaaaaaa: [1, 70] } }, 'aaaaaaaaaa', true), true); // 反映後はノート
+  assert.equal(app.pDone(st({ checks: { aaaaaaaaaa: 'x' }, sync: { aaaaaaaaaa: 70 } }), { sync: { aaaaaaaaaa: [1, 70] } }, 'aaaaaaaaaa', false), false); // あとでObsidianで外した
+  assert.equal(app.pDone(st({ gh: '', checks: { aaaaaaaaaa: 'x' } }), {}, 'aaaaaaaaaa', false), true); // トークンなしは端末だけ
+});
+
+test('ページ：作る物・買う物にチェック、件数、エスケープ、ガイドのボタン', () => {
+  const st = { checks: { cccccccccc: '2026-12-16' }, sync: { cccccccccc: 0 }, gh: 'tok' };
+  const h = app.printsView(P, st, {});
+  assert.match(h, /data-id="aaaaaaaaaa"/);
+  assert.match(h, /data-id="bbbbbbbbbb" checked/);
+  assert.match(h, /data-id="cccccccccc" checked/);
+  assert.match(h, /🛠 先に作るカスタマイズ <span class="n">0\/1<\/span>/);
+  assert.match(h, /📦 作るもの <span class="n">1\/1<\/span>/);
+  assert.match(h, /🛒 P2Sの道具 <span class="n">1\/1<\/span>/);
+  assert.match(h, /🛒 買う物 1\/1/);
+  assert.ok(!h.includes('台<b>') && !h.includes('ノギス<x>'));
+  assert.match(h, /data-act="printsGuide"/);
+  assert.match(h, /data-act="printsClose"/);
+  assert.equal(app.printsView(null, st, {}), '');
+});
+
+test('ガイド：中のチェックは隠し、スクリプトは隔離して動かす', () => {
+  const g = app.printsGuide(P);
+  assert.match(g, /sandbox="allow-scripts"/);
+  assert.ok(!g.includes('allow-same-origin'));
+  assert.ok(g.includes('display:none'));
+  assert.ok(!g.includes('&lt;th&gt;造形&lt;/th&gt;'));
+  assert.equal(app.printsGuide({ items: [] }), '');
+});
+
+test('IDの一覧（起動時の片づけで消さない）と、端末のチェックを今日の造形に重ねる', () => {
+  assert.deepEqual(norm(app.printIds(P)), ['aaaaaaaaaa', 'bbbbbbbbbb', 'cccccccccc', 'dddddddddd']);
+  const st = { checks: { aaaaaaaaaa: '2026-12-16' }, sync: { aaaaaaaaaa: 0 }, gh: 'tok' };
+  const loc = app.printsLocal(P, st, {});
+  assert.equal(loc.items[0].done, true);
+  assert.equal(P.items[0].done, false); // 元のデータは変えない
+  assert.ok(!app.printSec(loc, '2026-12-16').includes('プープ</b>'));
+  assert.match(app.printSec(P, '2026-12-16'), /data-act="prints"/);
+  assert.ok(app.syncable('aaaaaaaaaa', {}));
 });

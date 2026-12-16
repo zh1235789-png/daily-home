@@ -439,7 +439,7 @@ function render() {
   h += webinarSec(d.webinars, today, d.medsites && d.medsites.points && d.medsites.points.rates);
   h += medSec(d.medsites, today);
   h += aquaSec(d.aqua, today);
-  h += printSec(d.prints, today);
+  h += printSec(printsLocal(d.prints, S, d), today);
 
   h += sec('✉️ 対応が必要なメール', mailOpen.length,
     mails.length ? '<ul>' + mails.map(m => mailLi(m)).join('') + '</ul>' : '<p class="empty">要対応のメールはありません</p>');
@@ -472,6 +472,8 @@ function render() {
   }
   h += tabNav(S.tab, d, today);
   if (R.aqua) h += aquaView(d.aqua);
+  if (R.prints && !R.printsGuide) h += printsView(d.prints, S, d);
+  if (R.prints && R.printsGuide) h += printsGuide(d.prints);
   if (R.med) h += medView(d.medsites, d.webinars, today);
   app.innerHTML = h;
   updateBar();
@@ -844,8 +846,76 @@ function printSec(p, today) {
       r.rest.map(x => '<li>' + esc(x.name) + (x.time ? '　⏱ ' + esc(x.time) : '') + (x.wait ? '（買ってから）' : '') + '</li>').join('') + '</ul></details>'
     : '';
   return sec('🖨 今日の造形', null, '<ul>' + rows + '</ul>' + rest +
+    '<button type="button" class="ghost" data-act="prints">📋 一覧とチェック・スタートガイド</button>' +
     '<div class="disc">長い物（約10時間超え）は部品に分けて、1枚ずつ夜か出かける前に。造形済み ' + done + '/' + total +
     '。刷ったらObsidian「3Dプリンターで作るものリスト」で✓（チャットで「〇〇を刷った」でも可）</div>');
+}
+// ---------- 🖨 3Dプリンターのページ（作る物・買う物のチェック＋スタートガイド） ----------
+// チェックは同期（k:<10桁ID>=0/1）で Mac へ送り、build/prints.py が作るものリストの [ ] / [x] に書き戻す。
+// 表示：この端末で変えてまだノートに書き戻されていない間は端末の値、そのあとはノートの値（純粋関数）
+function pDone(st, data, id, noteDone) {
+  const mine = st.sync ? st.sync[id] : undefined;
+  if (mine === 0) return !!st.checks[id];
+  const srv = data && data.sync ? data.sync[id] : null;
+  if (typeof mine === 'number' && !(Array.isArray(srv) && srv[1] >= mine)) return !!st.checks[id];
+  if (!st.gh && st.checks[id]) return true;
+  return !!noteDone;
+}
+// 今日の造形の割り当て用に、端末のチェックを重ねた一覧（純粋関数）
+function printsLocal(p, st, data) {
+  if (!p || !Array.isArray(p.items)) return p;
+  return Object.assign({}, p, { items: p.items.map(x => (x && x.id) ? Object.assign({}, x, { done: pDone(st, data, x.id, x.done) }) : x) });
+}
+function printIds(p) {
+  const out = [];
+  ((p && p.items) || []).forEach(x => { if (x && x.id) out.push(x.id); });
+  ((p && p.buys) || []).forEach(x => { if (x && x.id) out.push(x.id); });
+  return out;
+}
+function pChk(id, done, label, inner) {
+  return '<li class="task' + (done ? ' done' : '') + '"><input type="checkbox" data-id="' + esc(id) + '"' + (done ? ' checked' : '') +
+    ' aria-label="' + label + '"><div class="body">' + inner + '</div></li>';
+}
+function printsView(p, st, data) {
+  if (!p || !Array.isArray(p.items)) return '';
+  const buys = Array.isArray(p.buys) ? p.buys : [];
+  const D = (x) => pDone(st, data, x.id, x.done);
+  const itemLi = (x) => {
+    const meta = [x.time ? '⏱ ' + esc(x.time) + (x.time_est ? '（推定）' : '') : '', x.material ? '🧵 ' + esc(x.material) : ''].filter(Boolean).join('　');
+    const mine = buys.filter(b => b.parent === x.name);
+    const more = (x.todo || []).length || mine.length
+      ? '<details><summary class="meta" style="text-align:left">' + [(x.todo || []).length ? '📏 未定 ' + x.todo.length : '', mine.length ? '🛒 買う物 ' + mine.filter(D).length + '/' + mine.length : ''].filter(Boolean).join('　') + '</summary>' +
+        ((x.todo || []).length ? '<ul>' + x.todo.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '') +
+        (mine.length ? '<ul>' + mine.map(b => pChk(b.id, D(b), '買った', esc(b.text))).join('') + '</ul>' : '') + '</details>'
+      : '';
+    return pChk(x.id, D(x), '造形した', '<div class="txt"><b>' + esc(x.name) + '</b>' + (x.wait ? ' <span class="meta">（買ってから）</span>' : '') + '</div>' +
+      (meta ? '<div class="meta" style="text-align:left">' + meta + '</div>' : '') + more);
+  };
+  const grp = (g) => p.items.filter(x => x && x.id && x.group === g);
+  const cnt = (arr) => arr.filter(D).length + '/' + arr.length;
+  const parents = p.items.map(x => x.name);
+  const other = buys.filter(b => parents.indexOf(b.parent) < 0);
+  const secs = [];
+  other.forEach(b => { if (secs.indexOf(b.parent) < 0) secs.push(b.parent); });
+  let h = '<section><h2>🛠 先に作るカスタマイズ <span class="n">' + cnt(grp('custom')) + '</span></h2><ul>' + grp('custom').map(itemLi).join('') + '</ul></section>' +
+    '<section><h2>📦 作るもの <span class="n">' + cnt(grp('main')) + '</span></h2><ul>' + grp('main').map(itemLi).join('') + '</ul></section>';
+  secs.forEach(sn => {
+    const arr = other.filter(b => b.parent === sn);
+    h += '<section><h2>🛒 ' + esc(sn) + ' <span class="n">' + cnt(arr) + '</span></h2><ul>' + arr.map(b => pChk(b.id, D(b), '買った', esc(b.text))).join('') + '</ul></section>';
+  });
+  if (p.guide) h += '<section><button type="button" class="ghost" data-act="printsGuide">📖 P2S スタートガイドを開く</button></section>';
+  h += '<p class="disc" style="margin:12px 16px 24px">' + (st.gh
+    ? 'チェックは数秒後にMacへ送られ、Obsidian「3Dプリンターで作るものリスト」に書き戻されます（1〜2分）'
+    : '⚙でトークンを設定すると、チェックがMac経由でObsidianの作るものリストに書き戻されます（今はこの端末だけ）') + '</p>';
+  return '<div class="aqua-view"><div class="aqua-bar"><b>🖨 3Dプリンター</b><button type="button" class="ghost" data-act="printsClose">閉じる</button></div>' +
+    '<div class="aqua-body">' + h + '</div></div>';
+}
+// スタートガイドを全画面で（ガイドの中のチェックは端末内だけなので隠し、上のページのチェックを使う）
+const GUIDE_HIDE = '<style>.ck,.ck-count,input[data-ck],td:has(input[data-ck]){display:none!important}</style>';
+function printsGuide(p) {
+  if (!p || !p.guide) return '';
+  return '<div class="aqua-view"><div class="aqua-bar"><b>📖 P2S スタートガイド</b><button type="button" class="ghost" data-act="printsGuideClose">戻る</button></div>' +
+    '<div class="aqua-body"><iframe sandbox="allow-scripts" title="P2S スタートガイド" srcdoc="' + esc(String(p.guide).replace('</head>', GUIDE_HIDE + '</head>').replace('<th>造形</th>', '')) + '"></iframe></div></div>';
 }
 function saleSec(sales, today) {
   const items = (sales.items || []).slice().sort((a, b) => (a.status === 'sale' ? 0 : 1) - (b.status === 'sale' ? 0 : 1));
@@ -1306,7 +1376,7 @@ function updateBar() {
 // ---------- 更新ボタン ----------
 // ボタン → 本人のトークンで GitHub に title=refresh の issue を立てる → Mac が1分おきに拾って更新・push。
 // ページは data.enc.json を読み直し、Mac が書いた refresh（段階とメッセージ）を表示する。
-const R = { pressed: 0, req: 0, timer: null, msg: '', err: false, showToken: false, calSel: '', aqua: false, med: false, medSel: '' };
+const R = { pressed: 0, req: 0, timer: null, msg: '', err: false, showToken: false, calSel: '', aqua: false, med: false, medSel: '', prints: false, printsGuide: false };
 const REPO_API = 'https://api.github.com/repos/zh1235789-png/daily-home/issues';
 const WAIT_MS = 7 * 60 * 1000;
 
@@ -1448,6 +1518,10 @@ async function onAppClick(ev) {
   else if (act === 'tab') { S.tab = TABS.indexOf(b.dataset.tab) >= 0 ? b.dataset.tab : 'home'; save(); render(); window.scrollTo(0, 0); }
   else if (act === 'gym') { S.gym = b.dataset.gym === '2' ? '2' : '1'; save(); render(); }
   else if (act === 'aqua') { R.aqua = true; render(); }
+  else if (act === 'prints') { R.prints = true; R.printsGuide = false; render(); }
+  else if (act === 'printsClose') { R.prints = false; R.printsGuide = false; render(); }
+  else if (act === 'printsGuide') { R.printsGuide = true; render(); }
+  else if (act === 'printsGuideClose') { R.printsGuide = false; render(); }
   else if (act === 'aquaClose') { R.aqua = false; render(); }
   else if (act === 'med') { R.med = true; render(); }
   else if (act === 'medClose') { R.med = false; render(); }
@@ -1502,6 +1576,7 @@ async function start() {
   trainIds(DATA.training, todayISO()).forEach(id => live.add(id));
   routineIds(DATA.training, todayISO()).forEach(id => live.add(id));
   ((DATA.gmail && DATA.gmail.items) || []).forEach(m => live.add('mail:' + m.url));
+  printIds(DATA.prints).forEach(id => live.add(id));
   // ほかの端末で付けた・外したチェックを取り込む
   mergeSync(S, DATA.sync, todayISO());
   Object.keys(S.checks).forEach(k => { if (!live.has(k)) delete S.checks[k]; });
@@ -1552,6 +1627,12 @@ function bind() {
     // 英語タブのバッジ（未完了数）を合わせる
     const nav = document.querySelector('.tabbar');
     if (nav) nav.outerHTML = tabNav(S.tab, DATA, todayISO());
+    if (printIds(DATA.prints).indexOf(id) >= 0) {
+      const body = document.querySelector('.aqua-body'), y = body ? body.scrollTop : 0;
+      render();
+      const b2 = document.querySelector('.aqua-body'); if (b2) b2.scrollTop = y;
+      return;
+    }
     if (id.indexOf('eng:') === 0 || id.indexOf('goal:') === 0 || id.indexOf('rt:') === 0 || id.indexOf('train:') === 0) render(); // 「済 n/4」・抱負の残り数を合わせる
   });
   document.getElementById('shareBtn').addEventListener('click', async () => {

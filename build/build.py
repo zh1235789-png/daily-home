@@ -596,7 +596,12 @@ def load_next3(path):
 
 
 def load_prints():
-    from prints import load
+    """作るものリストを読む。先にページで付けた・外したチェック（同期で届いた分）をノートへ書き戻す"""
+    from prints import load, sync_to_note
+    try:
+        sync_to_note(CONF / "checks_sync.json", CONF / "prints_applied.json")
+    except Exception as e:  # 書き戻しに失敗しても公開は続ける
+        print("作るものリストへの書き戻しに失敗:", e, file=sys.stderr)
     return load()
 
 

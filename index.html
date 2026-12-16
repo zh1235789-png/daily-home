@@ -762,7 +762,7 @@ function printSec(p, today) {
   const it = r.pick;
   const total = p.items.filter(x => x && x.name).length;
   const done = p.items.filter(x => x && x.name && x.done).length;
-  const meta = [it.material ? '🧵 ' + esc(it.material) : '', it.time ? '⏱ ' + esc(it.time) : ''].filter(Boolean).join('　');
+  const meta = [it.material ? '🧵 ' + esc(it.material) : '', it.time ? '⏱ ' + esc(it.time) + (it.time_est ? '（推定）' : '') : ''].filter(Boolean).join('　');
   const next = it.group === 'custom'
     ? '<p>次の一歩：モデルを開いてスライス → 1層目を見届ける</p>'
     : (it.todo && it.todo.length
@@ -770,7 +770,7 @@ function printSec(p, today) {
       : '<p>次の一歩：設計するかモデルを探す（Claudeに「' + esc(it.name) + 'を設計して」）</p>');
   const rest = r.rest.length
     ? '<details><summary class="meta" style="text-align:left">ほかの残り ' + r.rest.length + '</summary><ul>' +
-      r.rest.map(x => '<li>' + esc(x.name) + (x.wait ? '（買ってから）' : '') + '</li>').join('') + '</ul></details>'
+      r.rest.map(x => '<li>' + esc(x.name) + (x.time ? '　⏱ ' + esc(x.time) : '') + (x.wait ? '（買ってから）' : '') + '</li>').join('') + '</ul></details>'
     : '';
   return sec('🖨 今日の造形', null,
     '<p><b>' + esc(it.name) + '</b>' + (it.group === 'custom' ? '（P2Sのカスタマイズ）' : '') + '</p>' +

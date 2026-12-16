@@ -40,7 +40,7 @@ def parse(md):
         if top:
             full = plain(top.group(2))
             cur = {"group": group, "name": short_name(full)[:60], "detail": full[:200],
-                   "done": top.group(1) != " ", "material": None, "time": None, "todo": [], "wait": None}
+                   "done": top.group(1) != " ", "material": None, "time": None, "time_est": False, "todo": [], "wait": None}
             items.append(cur)
             continue
         if cur is None:
@@ -54,9 +54,10 @@ def parse(md):
         m = re.search(r"フィラメント:\s*([^（(。]+)", t)
         if m and not cur["material"]:
             cur["material"] = m.group(1).strip()[:60]
-        m = re.search(r"印刷時間の目安\s*([0-9〜~\-]+時間)", t)
+        m = re.search(r"印刷時間の目安[:：]?\s*([^（(。、]+)", t)
         if m and not cur["time"]:
-            cur["time"] = m.group(1)
+            cur["time"] = m.group(1).strip()[:30]
+            cur["time_est"] = "推定" in t
         m = re.match(r"(未定[^:：]*|印刷前に|先に試すこと)[:：]\s*(.+)", t)
         if m and m.group(2).strip():
             cur["todo"].append(m.group(2).strip()[:160])

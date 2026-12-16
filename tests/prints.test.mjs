@@ -10,6 +10,7 @@ test('カスタマイズが残っていれば上から順に1つ', () => {
   const h = app.printSec(p, '2026-12-16');
   assert.match(h, /<b>工具箱<\/b>（P2Sのカスタマイズ）/);
   assert.match(h, /PETG 黒系/);
+  assert.match(app.printSec({ items: [mk({ name: 'q', time: '5〜8時間', time_est: true })] }, '2026-12-16'), /⏱ 5〜8時間（推定）/);
   assert.match(h, /造形済み 1\/3/);
   assert.ok(!h.includes('プープ<b>'));
 });

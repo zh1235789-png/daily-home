@@ -108,6 +108,10 @@ button.cd.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent)
 .med-pg { height: 6px; background: var(--chip); border-radius: 99px; overflow: hidden; margin: 4px 0 2px; }
 .med-pg i { display: block; height: 100%; background: var(--green); }
 .chip.ms-m3 { background: var(--acc-bg); } .chip.ms-carenet { background: var(--amber-bg); } .chip.ms-nikkei { background: var(--chip); }
+.chip.whi { font-weight: 700; box-shadow: inset 0 0 0 1px var(--amber); } .chip.wmid { font-weight: 700; }
+.wy { font-size: 12px; font-weight: 600; color: var(--sub); white-space: nowrap; }
+.wy.mid { color: var(--ink); } .wy.hi { color: var(--amber); background: var(--amber-bg); padding: 0 5px; border-radius: 99px; }
+.ev.whi { background: var(--amber-bg); border-radius: 6px; }
 .chip.done { text-decoration: line-through; opacity: .6; }
 .aqua-body .calday .ev .t { width: 44px; }
 .med-site { font-weight: 700; font-size: 13px; margin: 10px 0 2px; }
@@ -432,7 +436,7 @@ function render() {
     (c.today.length ? '<ul>' + c.today.map(it => taskLi(it, today)).join('') + '</ul>' : '<p class="empty">期限が今日のタスクはありません</p>') +
     (todayEv.length ? '<div class="day today">予定</div>' + todayEv.map(evRow).join('') : ''));
 
-  h += webinarSec(d.webinars, today);
+  h += webinarSec(d.webinars, today, d.medsites && d.medsites.points && d.medsites.points.rates);
   h += medSec(d.medsites, today);
   h += aquaSec(d.aqua, today);
   h += printSec(d.prints, today);
@@ -619,15 +623,37 @@ function saleItem(it, today) {
 }
 // 今日の予約講演会（webinars.json。毎朝の医療サイトのポイント集めが書く）。today の分だけ時刻順（純粋関数）
 const WEBINAR_SITE = { m3: 'm3', carenet: 'ケアネット', nikkei: '日経メディカル', medpeer: 'メドピア' };
+// 講演会1件のポイント表記（「最大200a」「600up」「320Exp」等）を円の目安に直す。読めなければ null（純粋関数）
+const MED_RATES = { m3_a: 0.32, m3_p: 3.2, carenet_up: 1 / 3, carenet_pt: 1, nikkei_exp: 0.28, nikkei_pt: 1, medpeer_pt: 0.9 };
+const WEB_HI = 150, WEB_MID = 80;
+function webinarYen(it, rates) {
+  const r = Object.assign({}, MED_RATES, rates || {});
+  const m = String((it && it.points) || '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(a|up|exp|pt|p)\b/i);
+  if (!m) return null;
+  const n = +m[1], u = m[2].toLowerCase(), s = it.site;
+  if (u === 'a') return n * r.m3_a;
+  if (u === 'up') return n * r.carenet_up;
+  if (u === 'exp') return n * r.nikkei_exp;
+  if (s === 'm3') return n * r.m3_p;
+  if (s === 'medpeer') return n * r.medpeer_pt;
+  return n * (r[s + '_pt'] || 1);
+}
+function webinarTier(y) { return y == null ? '' : y >= WEB_HI ? 'hi' : y >= WEB_MID ? 'mid' : ''; }
+function webinarYenTag(it, rates) {
+  const y = webinarYen(it, rates);
+  if (y == null) return '';
+  const t = webinarTier(y);
+  return ' <span class="wy' + (t ? ' ' + t : '') + '">' + (t === 'hi' ? '💰' : '') + '約' + Math.round(y) + '円</span>';
+}
 function webinarList(w, today) {
   return (w && Array.isArray(w.items) ? w.items : []).filter(it => it && it.date === today)
     .slice().sort((a, b) => String(a.start || '99').localeCompare(String(b.start || '99')));
 }
-function webinarSec(w, today) {
+function webinarSec(w, today, rates) {
   const items = webinarList(w, today);
   if (!items.length) return '';
   return sec('🎥 今日の講演会', items.length, items.map(it =>
-    '<div class="ev"><span class="t">' + esc(it.start || '') + (it.end ? '–' + esc(it.end) : '') + '</span><span>' + esc(it.title) +
+    '<div class="ev' + (webinarTier(webinarYen(it, rates)) === 'hi' ? ' whi' : '') + '"><span class="t">' + esc(it.start || '') + (it.end ? '–' + esc(it.end) : '') + '</span><span>' + esc(it.title) + webinarYenTag(it, rates) +
     ' <span class="meta">· ' + esc(WEBINAR_SITE[it.site] || it.site) + (it.points ? '・' + esc(it.points) : '') + (it.new ? '・今朝予約' : '') + '</span></span></div>').join('') +
     '<div class="disc">予約済みの講演会。昼11:45・夜17:45のタスクが自動で再生する。</div>');
 }
@@ -680,7 +706,7 @@ function medView(m, w, today) {
   h += sec('今朝のポイント集め', null, mo
     ? '<p>' + esc(mo.time || '') + '　' + esc(mo.summary || '') + '</p>' + (mo.sites || []).map(x => '<div class="med-site">' + esc(MED_NAME[x.site] || x.site) + '</div><ul>' + x.lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>').join('')
     : '<p class="empty">今日の記録はまだありません（毎朝5:35ごろ）</p>');
-  h += sec('🎥 講演会', null, medCal(w, lg ? lg.watch || [] : [], today));
+  h += sec('🎥 講演会', null, medCal(w, lg ? lg.watch || [] : [], today, undefined, p && p.rates));
   return '<div class="aqua-view"><div class="aqua-bar"><b>💰 医療サイト</b><button type="button" class="ghost" data-act="medClose">閉じる</button></div>' +
     '<div class="aqua-body">' + h + '</div></div>';
 }
@@ -711,29 +737,35 @@ function medCalDays(w, watched, today) {
   }
   return days;
 }
-function medCal(w, watched, today, pick) {
+function medCal(w, watched, today, pick, rates) {
   const days = medCalDays(w, watched, today);
   const want = pick !== undefined ? pick : R.medSel;
   const sel = days.some(d => d.date === want) ? want : today;
   let h = '<div class="cal">';
   days.forEach(d => {
     const dow = new Date(d.date + 'T00:00:00Z').getUTCDay();
-    const chips = d.items.map(it => '<span class="chip timed ms-' + esc(it.site || '') + (it.result ? ' done' : '') + '">' + esc(it.start || '') + ' ' + esc(MED_SHORT[it.site] || it.site || '') + '</span>');
+    const chips = d.items.map(it => {
+      const t = webinarTier(webinarYen(it, rates));
+      return '<span class="chip timed ms-' + esc(it.site || '') + (t ? ' w' + t : '') + (it.result ? ' done' : '') + '">' + (t === 'hi' ? '💰' : '') + esc(it.start || '') + ' ' + esc(MED_SHORT[it.site] || it.site || '') + '</span>';
+    });
+    const dayYen = d.items.reduce((a, it) => a + (webinarYen(it, rates) || 0), 0);
     h += '<button type="button" class="cd' + (d.date === today ? ' today' : '') + (d.date === sel ? ' sel' : '') +
       (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '') + '" data-act="medday" data-date="' + d.date + '" aria-label="' + md(d.date) + 'の講演会">' +
       '<span class="dh">' + wd(d.date) + '</span><span class="dn">' + (+d.date.slice(8)) + '</span>' +
-      chips.slice(0, 4).join('') + (chips.length > 4 ? '<span class="more">+' + (chips.length - 4) + '</span>' : '') + '</button>';
+      chips.slice(0, 4).join('') + (chips.length > 4 ? '<span class="more">+' + (chips.length - 4) + '</span>' : '') +
+      (dayYen ? '<span class="more">' + Math.round(dayYen) + '円</span>' : '') + '</button>';
   });
   h += '</div>';
   const d = days.filter(x => x.date === sel)[0];
-  h += '<div class="calday"><div class="day' + (sel === today ? ' today' : '') + '">' + md(sel) + '（' + wd(sel) + '）' + (sel === today ? ' 今日' : '') + '　' + d.items.length + '件</div>';
+  const selYen = d.items.reduce((a, it) => a + (webinarYen(it, rates) || 0), 0);
+  h += '<div class="calday"><div class="day' + (sel === today ? ' today' : '') + '">' + md(sel) + '（' + wd(sel) + '）' + (sel === today ? ' 今日' : '') + '　' + d.items.length + '件' + (selYen ? '・約' + Math.round(selYen) + '円' : '') + '</div>';
   if (!d.items.length) h += '<p class="empty">講演会はありません</p>';
-  d.items.forEach(it => {
-    h += '<div class="ev"><span class="t">' + esc(it.start || '') + (it.end ? '<br>' + esc(it.end) : '') + '</span><span>' + esc(it.title) +
+  d.items.slice().sort((a, b) => (webinarYen(b, rates) || 0) - (webinarYen(a, rates) || 0) || String(a.start || '99').localeCompare(String(b.start || '99'))).forEach(it => {
+    h += '<div class="ev' + (webinarTier(webinarYen(it, rates)) === 'hi' ? ' whi' : '') + '"><span class="t">' + esc(it.start || '') + (it.end ? '<br>' + esc(it.end) : '') + '</span><span>' + esc(it.title) + webinarYenTag(it, rates) +
       '<br><span class="meta">' + esc(WEBINAR_SITE[it.site] || it.site || '') + (it.points ? '・' + esc(it.points) : '') + (it.new ? '・今朝予約' : '') + '</span>' +
       (sel === today ? '<br><span class="meta">' + (it.result ? '✅ ' + esc((it.slot ? it.slot + '：' : '') + it.result) : 'まだ（昼11:45・夜17:45のタスクが再生）') + '</span>' : '') + '</span></div>';
   });
-  return h + '</div><div class="disc">m3＝m3.com・CN＝ケアネット・日経＝日経メディカル。予約済みの講演会を自動で再生する。</div>';
+  return h + '</div><div class="disc">💰＝1件' + WEB_HI + '円以上（太字は' + WEB_MID + '円以上）。円はポイントを交換したときの目安で、m3の「最大○a」は満額の場合。一覧は単価の高い順。m3＝m3.com・CN＝ケアネット・日経＝日経メディカル。</div>';
 }
 // 研究のデータ集め（aqua.json）。作業日（火・水）は今日の症例、ほかの日は1行だけ。期限（until）を過ぎたら出さない（純粋関数）
 function aquaDow(today) { const p = String(today).split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay(); }

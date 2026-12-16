@@ -83,3 +83,25 @@ test('講演会カレンダー：押した日の一覧が出る（今日以外�
   assert.match(h, /IO-IO RCC/);
   assert.ok(!h.includes('まだ（昼'));
 });
+
+test('講演会の円の目安：表記ごとの換算と高単価の印', () => {
+  const r = { m3_a: 0.32, carenet_up: 1 / 3, nikkei_exp: 0.28 };
+  assert.equal(Math.round(app.webinarYen({ site: 'm3', points: '最大200a' }, r)), 64);
+  assert.equal(Math.round(app.webinarYen({ site: 'carenet', points: '600up' }, r)), 200);
+  assert.equal(Math.round(app.webinarYen({ site: 'nikkei', points: '320Exp' }, r)), 90);
+  assert.equal(Math.round(app.webinarYen({ site: 'm3', points: '1,000a' }, r)), 320);
+  assert.equal(app.webinarYen({ site: 'carenet' }, r), null);
+  assert.equal(app.webinarTier(200), 'hi');
+  assert.equal(app.webinarTier(90), 'mid');
+  assert.equal(app.webinarTier(64), '');
+  const w2 = { items: [
+    { date: '2026-12-16', start: '19:00', site: 'carenet', title: '高い', points: '600up' },
+    { date: '2026-12-16', start: '12:00', site: 'm3', title: '安い', points: '最大100a' },
+  ] };
+  const h = app.medCal(w2, [], '2026-12-16', undefined, r);
+  assert.match(h, /💰19:00 CN/);
+  assert.match(h, /1件150円以上/);
+  assert.match(h, /2件・約232円/);
+  assert.ok(h.indexOf('>高い') < h.indexOf('>安い'));
+  assert.match(app.webinarSec(w2, '2026-12-16', r), /💰約200円/);
+});

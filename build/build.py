@@ -516,6 +516,8 @@ def load_medsites(points_path, log_path):
                          "m3_rank": str(pts.get("m3_rank") or "")[:10],
                          "m3_value_platinum": _num(pts.get("m3_value_platinum")),
                          "rate_note": str(pts.get("rate_note") or "")[:300],
+                         "rates": {k: _num(v) for k, v in (pts.get("rates") if isinstance(pts.get("rates"), dict) else {}).items()
+                                   if isinstance(k, str) and _num(v) is not None},
                          "m3_platinum": pts.get("m3_platinum") if isinstance(pts.get("m3_platinum"), str) else None}
     if isinstance(log, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(log.get("date", ""))):
         m = log.get("morning") if isinstance(log.get("morning"), dict) else None

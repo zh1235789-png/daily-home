@@ -466,6 +466,68 @@ def load_webinars(path):
     return {"updated": data.get("updated"), "items": items}
 
 
+# ---------- 医療サイトのポイント（💰 ページ） ----------
+
+MED_SITES = ("m3", "medpeer", "carenet", "nikkei")
+
+
+def _num(x):
+    return x if isinstance(x, (int, float)) and not isinstance(x, bool) else None
+
+
+def _strs(xs, n=40, w=300):
+    return [str(x)[:w] for x in (xs if isinstance(xs, list) else []) if isinstance(x, str) and x.strip()][:n]
+
+
+def load_medsites(points_path, log_path):
+    """~/bin/med_points.py が書く medpoints.json（残高・日々の増分）と、
+    朝のポイント集め・昼夜の講演会視聴のタスクが書く medsites_log.json（その日の作業の要約）。
+    形（log）: {"date": "YYYY-MM-DD", "morning": {"time": "05:41", "summary": "...",
+                 "sites": [{"site": "m3", "lines": ["..."]}]},
+               "watch": [{"slot": "昼", "start": "12:30", "site": "m3", "title": "...", "result": "..."}]}
+    どちらも無ければ None（ページ側は欄を出さない）。"""
+    pts = load_json(points_path, None)
+    log = load_json(log_path, None)
+    out = {}
+    if isinstance(pts, dict) and isinstance(pts.get("days"), list):
+        days = []
+        for d in pts["days"][-30:]:
+            if not isinstance(d, dict) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(d.get("date", ""))):
+                continue
+            sites = d.get("sites") if isinstance(d.get("sites"), dict) else {}
+            days.append({"date": d["date"], "total": _num(d.get("total")) or 0,
+                         "sites": {k: _num(sites.get(k)) for k in MED_SITES}})
+        bal = []
+        for b in pts.get("balances") if isinstance(pts.get("balances"), list) else []:
+            if isinstance(b, dict) and b.get("site") in MED_SITES:
+                x = {"site": b["site"], "name": str(b.get("name") or b["site"])[:40], "value": _num(b.get("value"))}
+                for k in ("raw", "note"):
+                    if b.get(k):
+                        x[k] = str(b[k])[:120]
+                if _num(b.get("min")) is not None:
+                    x["min"] = _num(b.get("min"))
+                bal.append(x)
+        out["points"] = {"updated": pts.get("updated"), "last": str(pts.get("last", "")),
+                         "yesterday": _num(pts.get("yesterday")), "week": _num(pts.get("week")),
+                         "prev_week": _num(pts.get("prev_week")), "month": _num(pts.get("month")),
+                         "days": days, "balances": bal,
+                         "m3_plat_remain": _num(pts.get("m3_plat_remain")),
+                         "m3_platinum": pts.get("m3_platinum") if isinstance(pts.get("m3_platinum"), str) else None}
+    if isinstance(log, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(log.get("date", ""))):
+        m = log.get("morning") if isinstance(log.get("morning"), dict) else None
+        lg = {"date": log["date"]}
+        if m:
+            lg["morning"] = {"time": str(m.get("time", ""))[:5], "summary": str(m.get("summary", ""))[:200],
+                             "sites": [{"site": x["site"], "lines": _strs(x.get("lines"))}
+                                       for x in (m.get("sites") if isinstance(m.get("sites"), list) else [])
+                                       if isinstance(x, dict) and x.get("site") in MED_SITES]}
+        lg["watch"] = [{k: str(w[k])[:200] for k in ("slot", "start", "site", "title", "result") if w.get(k) is not None}
+                       for w in (log.get("watch") if isinstance(log.get("watch"), list) else [])
+                       if isinstance(w, dict) and w.get("title")][:20]
+        out["log"] = lg
+    return out or None
+
+
 # ---------- 研究のデータ集め（ローカルのスクリプトが書く） ----------
 
 def load_aqua(path):
@@ -553,6 +615,8 @@ def build(today=None):
         "sales": load_sales(CONF / "sale.json"),
         # 今日の予約講演会（毎朝5:30の m3-daily-todo が書く）
         "webinars": load_webinars(CONF / "webinars.json"),
+        # 医療サイトのポイント（med_points.py と朝・昼夜のタスクが書く。2026-12-16〜）
+        "medsites": load_medsites(CONF / "medpoints.json", CONF / "medsites_log.json"),
         # 明日の3つ（毎夕の daily-home-refresh が選ぶ。20:30に build/next3.py がリマインダーへ送る）
         "next3": load_next3(CONF / "next3.json"),
         # 研究のデータ集め（作業日は火水。ローカルのスクリプトが書く。2026-12-15〜）

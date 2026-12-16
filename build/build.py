@@ -657,13 +657,30 @@ def encrypt(obj, passphrase):
     return {"v": 1, "iter": ITERATIONS, "salt": b(salt), "iv": b(iv), "ct": b(ct)}
 
 
+def guard_hit(text):
+    """push 前の個人情報ゲート（~/scripts/pii_guard.py）の禁止語・名刺の氏名を含むか。ゲートが無ければ False"""
+    try:
+        sys.path.insert(0, str(HOME / "scripts"))
+        import pii_guard
+        t = pii_guard.norm(text)
+        return any(w in t for _, w in pii_guard.load_words())
+    except Exception:
+        return False
+
+
 def main():
     data = build()
     if "--plain" in sys.argv:
         print(json.dumps(data, ensure_ascii=False, indent=1))
         return
     passphrase = (CONF / "passphrase").read_text().strip()
-    (REPO / "data.enc.json").write_text(json.dumps(encrypt(data, passphrase)))
+    # 暗号文（base64）が偶然 push 前の個人情報ゲートの禁止語と同じ並びを含むと push が止まるので、
+    # そのときは salt・iv を変えて暗号化し直す（2026-12-16：スタートガイドを載せてデータが倍になり起きた）
+    for _ in range(8):
+        enc = json.dumps(encrypt(data, passphrase))
+        if not guard_hit(enc):
+            break
+    (REPO / "data.enc.json").write_text(enc)
     print("data.enc.json を更新しました", data["generated"])
 
 

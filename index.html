@@ -435,6 +435,7 @@ function render() {
   h += webinarSec(d.webinars, today);
   h += medSec(d.medsites, today);
   h += aquaSec(d.aqua, today);
+  h += printSec(d.prints, today);
 
   h += sec('✉️ 対応が必要なメール', mailOpen.length,
     mails.length ? '<ul>' + mails.map(m => mailLi(m)).join('') + '</ul>' : '<p class="empty">要対応のメールはありません</p>');
@@ -740,6 +741,41 @@ function aquaView(a) {
   if (!a || !a.html) return '';
   return '<div class="aqua-view"><div class="aqua-bar"><b>🔬 データ集めの進捗</b><button type="button" class="ghost" data-act="aquaClose">閉じる</button></div>' +
     '<div class="aqua-body"><iframe sandbox="" title="データ集めの進捗" srcdoc="' + esc(a.html) + '"></iframe></div></div>';
+}
+// 🖨 今日の造形（3Dプリンターで作るものリスト）。カスタマイズが残っていれば上から順に1つ、
+// 終わったら本命の作るものから日付で順番に1つ（「〜を買ってから」の物は除く）。残りの物は折りたたみ（純粋関数）
+function printPick(p, today) {
+  const items = (p && Array.isArray(p.items)) ? p.items.filter(x => x && x.name && !x.done) : [];
+  if (!items.length) return null;
+  const custom = items.filter(x => x.group === 'custom');
+  if (custom.length) return { pick: custom[0], rest: items.filter(x => x !== custom[0]) };
+  const ready = items.filter(x => x.group === 'main' && !x.wait);
+  const pool = ready.length ? ready : items;
+  const q = String(today).split('-').map(Number);
+  const day = Math.floor(Date.UTC(q[0], q[1] - 1, q[2]) / 86400000);
+  const pick = pool[((day % pool.length) + pool.length) % pool.length];
+  return { pick: pick, rest: items.filter(x => x !== pick) };
+}
+function printSec(p, today) {
+  const r = printPick(p, today);
+  if (!r) return '';
+  const it = r.pick;
+  const total = p.items.filter(x => x && x.name).length;
+  const done = p.items.filter(x => x && x.name && x.done).length;
+  const meta = [it.material ? '🧵 ' + esc(it.material) : '', it.time ? '⏱ ' + esc(it.time) : ''].filter(Boolean).join('　');
+  const next = it.group === 'custom'
+    ? '<p>次の一歩：モデルを開いてスライス → 1層目を見届ける</p>'
+    : (it.todo && it.todo.length
+      ? '<p>次の一歩：先に決める・測る</p><ul>' + it.todo.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>'
+      : '<p>次の一歩：設計するかモデルを探す（Claudeに「' + esc(it.name) + 'を設計して」）</p>');
+  const rest = r.rest.length
+    ? '<details><summary class="meta" style="text-align:left">ほかの残り ' + r.rest.length + '</summary><ul>' +
+      r.rest.map(x => '<li>' + esc(x.name) + (x.wait ? '（買ってから）' : '') + '</li>').join('') + '</ul></details>'
+    : '';
+  return sec('🖨 今日の造形', null,
+    '<p><b>' + esc(it.name) + '</b>' + (it.group === 'custom' ? '（P2Sのカスタマイズ）' : '') + '</p>' +
+    (meta ? '<p class="meta" style="text-align:left">' + meta + '</p>' : '') + next + rest +
+    '<div class="disc">造形済み ' + done + '/' + total + '。刷ったらObsidian「3Dプリンターで作るものリスト」で✓（チャットで「〇〇を刷った」でも可）</div>');
 }
 function saleSec(sales, today) {
   const items = (sales.items || []).slice().sort((a, b) => (a.status === 'sale' ? 0 : 1) - (b.status === 'sale' ? 0 : 1));

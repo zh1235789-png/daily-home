@@ -593,6 +593,11 @@ def load_next3(path):
     return load(path)
 
 
+def load_prints():
+    from prints import load
+    return load()
+
+
 def load_sync(path):
     from sync_checks import published
     raw = load_json(path, {})
@@ -625,6 +630,8 @@ def build(today=None):
         "next3": load_next3(CONF / "next3.json"),
         # 研究のデータ集め（作業日は火水。ローカルのスクリプトが書く。2026-12-15〜）
         "aqua": load_aqua(CONF / "aqua.json"),
+        # 今日の造形（Obsidian「3Dプリンターで作るものリスト」。2026-12-16〜）
+        "prints": load_prints(),
         # 英語・OET・ラン筋トレ・抱負のチェック（端末間で揃える。build/sync_checks.py が書く）
         "sync": load_sync(CONF / "checks_sync.json"),
     }

@@ -504,14 +504,18 @@ def load_medsites(points_path, log_path):
                 for k in ("raw", "note"):
                     if b.get(k):
                         x[k] = str(b[k])[:120]
-                if _num(b.get("min")) is not None:
-                    x["min"] = _num(b.get("min"))
+                for k in ("min", "points"):
+                    if _num(b.get(k)) is not None:
+                        x[k] = _num(b.get(k))
                 bal.append(x)
         out["points"] = {"updated": pts.get("updated"), "last": str(pts.get("last", "")),
                          "yesterday": _num(pts.get("yesterday")), "week": _num(pts.get("week")),
                          "prev_week": _num(pts.get("prev_week")), "month": _num(pts.get("month")),
                          "days": days, "balances": bal,
                          "m3_plat_remain": _num(pts.get("m3_plat_remain")),
+                         "m3_rank": str(pts.get("m3_rank") or "")[:10],
+                         "m3_value_platinum": _num(pts.get("m3_value_platinum")),
+                         "rate_note": str(pts.get("rate_note") or "")[:300],
                          "m3_platinum": pts.get("m3_platinum") if isinstance(pts.get("m3_platinum"), str) else None}
     if isinstance(log, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(log.get("date", ""))):
         m = log.get("morning") if isinstance(log.get("morning"), dict) else None

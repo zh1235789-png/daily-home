@@ -653,11 +653,12 @@ function medView(m, w, today) {
         '<div class="med-ax"><span>' + esc(md(days[0].date)) + '</span><span>最大 ' + yen(mx) + '</span><span>' + esc(md(days[days.length - 1].date)) + '</span></div>' +
         '<ul>' + days.slice().reverse().slice(0, 7).map(d => '<li>' + esc(md(d.date)) + '　<b>' + yen(d.total) + '</b> <span class="meta">' +
           Object.keys(MED_NAME).filter(k => d.sites && d.sites[k]).map(k => esc(MED_NAME[k]) + ' ' + Math.round(d.sites[k])).join('・') + '</span></li>').join('') + '</ul>' : '') +
-      '<div class="disc">毎朝の残高の差＝前日までに稼いだ分（1pt=1円の目安。m3は10a=1p、CareNetは150up=50pt、日経は500Exp=140ptで按分）。</div>');
+      '<div class="disc">毎朝の残高の差＝前日までに稼いだ分。' + esc(p.rate_note || '円は交換したときの目安') + '。</div>');
     h += sec('残高と交換', null, (p.balances || []).map(b => {
-      const pg = b.min && b.value != null ? Math.min(100, Math.round(b.value / b.min * 100)) : null;
+      const pg = b.min && b.points != null ? Math.min(100, Math.round(b.points / b.min * 100)) : null;
       return '<div class="med-site">' + esc(b.name) + '　' + yen(b.value) + '</div><div class="meta" style="text-align:left">' + esc(b.raw || '') + '</div>' +
-        (pg != null ? '<div class="med-pg"><i style="width:' + pg + '%"></i></div><div class="meta" style="text-align:left">交換の最小 ' + Math.round(b.min).toLocaleString('ja-JP') + (pg >= 100 ? '・交換できます' : '（' + pg + '%）') + (b.note ? '・' + esc(b.note) : '') + '</div>' : '');
+        (b.site === 'm3' && p.m3_value_platinum ? '<div class="meta" style="text-align:left">' + esc(p.m3_rank || 'ブロンズ') + 'の換算。プラチナなら ' + yen(p.m3_value_platinum) + '</div>' : '') +
+        (pg != null ? '<div class="med-pg"><i style="width:' + pg + '%"></i></div><div class="meta" style="text-align:left">交換は ' + Math.round(b.min).toLocaleString('ja-JP') + 'pt から' + (pg >= 100 ? '・交換できます' : '（' + pg + '%）') + (b.note ? '・' + esc(b.note) : '') + '</div>' : '');
     }).join('') +
       '<p>' + (p.m3_platinum ? 'm3 プラチナ到達（' + esc(md(p.m3_platinum)) + '）' : (p.m3_plat_remain != null ? 'm3 プラチナまで あと' + Math.round(p.m3_plat_remain).toLocaleString('ja-JP') + 'a（1/10まで）' : '')) + '</p>' +
       '<div class="disc">交換は本人が。m3 の交換はプラチナになってから。交換できる額になるとリマインダー「ポイント交換」に通知。</div>');

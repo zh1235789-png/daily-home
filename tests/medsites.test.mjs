@@ -55,3 +55,9 @@ test('全画面：ログが無い・ポイントだけでも壊れない', () =>
   assert.match(h, /今日の講演会はありません/);
   assert.equal(app.medView(null, w, '2026-12-16'), '');
 });
+
+test('同じ題名でも時刻・サイトが違う講演会は隠さない', () => {
+  const w2 = { items: [{ date: '2026-12-16', start: '12:30', site: 'm3', title: 'ランチ講演' }, { date: '2026-12-16', start: '19:00', site: 'm3', title: 'ランチ講演' }] };
+  const h = app.medView(m, w2, '2026-12-16');
+  assert.equal((h.match(/ランチ講演/g) || []).length, 2);
+});

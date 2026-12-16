@@ -672,10 +672,11 @@ function medView(m, w, today) {
     .slice().sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
   const wl = it => '<div class="ev"><span class="t">' + esc(it.start || '') + '</span><span>' + esc(it.title) + ' <span class="meta">· ' + esc(WEBINAR_SITE[it.site] || it.site || '') + (it.points ? '・' + esc(it.points) : '') + '</span>' +
     (it.result ? '<br><span class="meta">' + esc((it.slot ? it.slot + '：' : '') + it.result) + '</span>' : '') + '</span></div>';
-  const done = watched.map(x => x.title);
+  const key = x => [x.site || '', x.start || '', x.title].join('|');
+  const done = watched.map(key);
   h += sec('🎥 講演会', null,
     '<div class="day today">今日</div>' + (todayW.length || watched.length
-      ? watched.map(wl).join('') + todayW.filter(it => done.indexOf(it.title) < 0).map(it => wl(Object.assign({}, it, { result: 'まだ（昼11:45・夜17:45のタスクが再生）' }))).join('')
+      ? watched.map(wl).join('') + todayW.filter(it => done.indexOf(key(it)) < 0).map(it => wl(Object.assign({}, it, { result: 'まだ（昼11:45・夜17:45のタスクが再生）' }))).join('')
       : '<p class="empty">今日の講演会はありません</p>') +
     (upcoming.length ? '<div class="day">これから7日</div>' + upcoming.map(it => wl(Object.assign({}, it, { start: md(it.date) + ' ' + (it.start || '') }))).join('') : ''));
   return '<div class="aqua-view"><div class="aqua-bar"><b>💰 医療サイト</b><button type="button" class="ghost" data-act="medClose">閉じる</button></div>' +

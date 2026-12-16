@@ -637,7 +637,9 @@ const yen = v => (typeof v === 'number' ? '約' + Math.round(v).toLocaleString('
 function medSec(m, today) {
   if (!m || (!m.points && !m.log)) return '';
   const p = m.points;
-  const head = p ? '<p>昨日 <b>' + yen(p.yesterday) + '</b>　今週 ' + yen(p.week) + '　今月 ' + yen(p.month) + '</p>' : '';
+  const tot = p ? (p.balances || []).filter(b => typeof b.value === 'number').reduce((a, b) => a + b.value, 0) : 0;
+  const head = p ? '<p>昨日 <b>' + yen(p.yesterday) + '</b>　今週 ' + yen(p.week) + '　今月 ' + yen(p.month) +
+    (tot ? '<br>残高 全サイト合計 <b>' + yen(tot) + '</b>' : '') + '</p>' : '';
   const mo = m.log && m.log.date === today && m.log.morning;
   const line = mo ? '<p class="meta" style="text-align:left">今朝 ' + esc(mo.time || '') + '：' + esc(mo.summary || '') + '</p>'
     : '<p class="meta" style="text-align:left">今朝のポイント集めの記録はまだありません</p>';
@@ -658,7 +660,14 @@ function medView(m, w, today) {
         '<ul>' + days.slice().reverse().slice(0, 7).map(d => '<li>' + esc(md(d.date)) + '　<b>' + yen(d.total) + '</b> <span class="meta">' +
           Object.keys(MED_NAME).filter(k => d.sites && d.sites[k]).map(k => esc(MED_NAME[k]) + ' ' + Math.round(d.sites[k])).join('・') + '</span></li>').join('') + '</ul>' : '') +
       '<div class="disc">毎朝の残高の差＝前日までに稼いだ分。' + esc(p.rate_note || '円は交換したときの目安') + '。</div>');
-    h += sec('残高と交換', null, (p.balances || []).map(b => {
+    const bs = (p.balances || []).filter(b => typeof b.value === 'number');
+    const sum = bs.reduce((a, b) => a + b.value, 0);
+    const m3b = bs.filter(b => b.site === 'm3')[0];
+    const sumPlat = m3b && p.m3_value_platinum ? sum - m3b.value + p.m3_value_platinum : null;
+    h += sec('残高と交換', null, (bs.length ? '<p>全サイトの合計 <b>' + yen(sum) + '</b>' +
+      (sumPlat && p.m3_rank !== 'プラチナ' ? '<br><span class="meta" style="text-align:left;display:block">m3がプラチナなら ' + yen(sumPlat) + '</span>' : '') +
+      (bs.length < (p.balances || []).length ? '<br><span class="meta" style="text-align:left;display:block">読めなかったサイトは合計に入れていない</span>' : '') + '</p>' : '') +
+      (p.balances || []).map(b => {
       const pg = b.min && b.points != null ? Math.min(100, Math.round(b.points / b.min * 100)) : null;
       return '<div class="med-site">' + esc(b.name) + '　' + yen(b.value) + '</div><div class="meta" style="text-align:left">' + esc(b.raw || '') + '</div>' +
         (b.site === 'm3' && p.m3_value_platinum ? '<div class="meta" style="text-align:left">' + esc(p.m3_rank || 'ブロンズ') + 'の換算。プラチナなら ' + yen(p.m3_value_platinum) + '</div>' : '') +

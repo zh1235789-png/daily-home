@@ -25,6 +25,7 @@ test('ホームの欄：昨日・今週・今月と今朝の1行、詳しく見�
   assert.match(h, /💰 医療サイト/);
   assert.match(h, /昨日 <b>約335円/);
   assert.match(h, /今朝 05:41：昨日約335円/);
+  assert.match(h, /残高 全サイト合計 <b>約10,071円/);
   assert.match(h, /data-act="med"/);
 });
 
@@ -38,6 +39,8 @@ test('全画面：グラフ・交換ライン・プラチナ・作業ログ・�
   const h = app.medView(m, w, '2026-12-16');
   assert.match(h, /class="med-bars"/);
   assert.match(h, /交換は 300pt から・交換できます/);
+  assert.match(h, /全サイトの合計 <b>約10,071円/);
+  assert.match(h, /m3がプラチナなら 約12,506円/);
   assert.match(h, /ブロンズの換算。プラチナなら 約12,170円/);
   assert.match(h, /m3 1p≈3.2円&lt;i&gt;/);
   assert.ok(!h.includes('Amazon<b>'));

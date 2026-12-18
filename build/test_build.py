@@ -234,11 +234,11 @@ class Scores(unittest.TestCase):
             self.assertIsNone(load_medsites(pp, lp))
             pp.write_text('{"last": "2026-12-16", "yesterday": 335, "days": [{"date": "2026-12-16", "total": 335,'
                           ' "sites": {"m3": 47.1, "x": 1}}, {"date": "bad"}], "balances": [{"site": "m3", "value": 3046,'
-                          ' "raw": "1,141p", "min": 1000, "points": 3046}, {"site": "zzz"}], "m3_rank": "ブロンズ", "rate_note": "n"}')
+                          ' "raw": "1,141p", "min": 1000, "points": 3046}, {"site": "zzz"}, {"site": "plamed", "value": 500}], "m3_rank": "ブロンズ", "rate_note": "n"}')
             r = load_medsites(pp, lp)
             self.assertEqual([x["date"] for x in r["points"]["days"]], ["2026-12-16"])
             self.assertNotIn("x", r["points"]["days"][0]["sites"])
-            self.assertEqual([b["site"] for b in r["points"]["balances"]], ["m3"])
+            self.assertEqual([b["site"] for b in r["points"]["balances"]], ["m3", "plamed"])
             self.assertEqual(r["points"]["balances"][0]["points"], 3046)
             self.assertEqual(r["points"]["m3_rank"], "ブロンズ")
             self.assertIsNone(r["points"]["month30"])

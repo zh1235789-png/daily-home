@@ -660,7 +660,7 @@ function webinarSec(w, today, rates) {
     '<div class="disc">予約済みの講演会。昼11:45・夜17:45のタスクが自動で再生する。</div>');
 }
 // 医療サイトのポイント（medsites: points＝残高と日々の増分、log＝その日の作業）。ホームは1行＋ボタン（純粋関数）
-const MED_NAME = { m3: 'm3.com', medpeer: 'MedPeer', carenet: 'CareNet', nikkei: '日経メディカル' };
+const MED_NAME = { m3: 'm3.com', medpeer: 'MedPeer', carenet: 'CareNet', nikkei: '日経メディカル', plamed: 'プラメド' };
 const yen = v => (typeof v === 'number' ? '約' + Math.round(v).toLocaleString('ja-JP') + '円' : '—');
 function medSec(m, today) {
   if (!m || (!m.points && !m.log)) return '';
@@ -675,7 +675,7 @@ function medSec(m, today) {
   return sec('💰 医療サイト', null, head + line + '<button type="button" class="ghost" data-act="med">📊 詳しく見る</button>');
 }
 // 直近30日に獲得したポイントの合計（サイトごとに交換に使えるポイント数と円）（純粋関数）
-const MED_UNIT = { m3: 'p', medpeer: 'pt', carenet: 'pt', nikkei: 'pt' };
+const MED_UNIT = { m3: 'p', medpeer: 'pt', carenet: 'pt', nikkei: 'pt', plamed: 'pt' };
 function medMonth30(m) {
   if (!m) return '';
   const rows = Object.keys(MED_NAME).filter(k => m.sites && m.sites[k]).map(k => {
@@ -735,7 +735,7 @@ function keepViewScroll(fn) {
   if (n) n.scrollTop = y;
 }
 // 講演会のカレンダー（今日から7日）。マスに「時刻＋サイト」、押した日の一覧を下に。今日は視聴結果も（純粋関数）
-const MED_SHORT = { m3: 'm3', carenet: 'CN', nikkei: '日経', medpeer: 'MP' };
+const MED_SHORT = { m3: 'm3', carenet: 'CN', nikkei: '日経', medpeer: 'MP', plamed: 'PM' };
 function medCalDays(w, watched, today) {
   const items = (w && Array.isArray(w.items) ? w.items : []).filter(it => it && it.title);
   const key = x => [x.site || '', x.start || '', x.title].join('|');

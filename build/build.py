@@ -468,7 +468,7 @@ def load_webinars(path):
 
 # ---------- 医療サイトのポイント（💰 ページ） ----------
 
-MED_SITES = ("m3", "medpeer", "carenet", "nikkei")
+MED_SITES = ("m3", "medpeer", "carenet", "nikkei", "plamed")
 
 
 def _num(x):

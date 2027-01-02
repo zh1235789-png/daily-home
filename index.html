@@ -107,7 +107,7 @@ button.cd.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent)
 .med-ax { display: flex; justify-content: space-between; font-size: 10px; color: var(--sub); }
 .med-pg { height: 6px; background: var(--chip); border-radius: 99px; overflow: hidden; margin: 4px 0 2px; }
 .med-pg i { display: block; height: 100%; background: var(--green); }
-.chip.ms-m3 { background: var(--acc-bg); } .chip.ms-carenet { background: var(--amber-bg); } .chip.ms-nikkei { background: var(--chip); }
+.chip.ms-m3 { background: var(--acc-bg); } .chip.ms-carenet { background: var(--amber-bg); } .chip.ms-nikkei, .chip.ms-hokuto { background: var(--chip); }
 .chip.whi { font-weight: 700; box-shadow: inset 0 0 0 1px var(--amber); } .chip.wmid { font-weight: 700; }
 .wy { font-size: 12px; font-weight: 600; color: var(--sub); white-space: nowrap; }
 .wy.mid { color: var(--ink); } .wy.hi { color: var(--amber); background: var(--amber-bg); padding: 0 5px; border-radius: 99px; }
@@ -624,18 +624,19 @@ function saleItem(it, today) {
     '</div></li>';
 }
 // 今日の予約講演会（webinars.json。毎朝の医療サイトのポイント集めが書く）。today の分だけ時刻順（純粋関数）
-const WEBINAR_SITE = { m3: 'm3', carenet: 'ケアネット', nikkei: '日経メディカル', medpeer: 'メドピア' };
+const WEBINAR_SITE = { m3: 'm3', carenet: 'ケアネット', nikkei: '日経メディカル', medpeer: 'メドピア', hokuto: 'HOKUTO' };
 // 講演会1件のポイント表記（「最大200a」「600up」「320Exp」等）を円の目安に直す。読めなければ null（純粋関数）
-const MED_RATES = { m3_a: 0.32, m3_p: 3.2, carenet_up: 1 / 3, carenet_pt: 1, nikkei_exp: 0.28, nikkei_pt: 1, medpeer_pt: 0.9 };
+const MED_RATES = { m3_a: 0.32, m3_p: 3.2, carenet_up: 1 / 3, carenet_pt: 1, nikkei_exp: 0.28, nikkei_pt: 1, medpeer_pt: 0.9, hokuto_k: 0.5 };
 const WEB_HI = 150, WEB_MID = 80;
 function webinarYen(it, rates) {
   const r = Object.assign({}, MED_RATES, rates || {});
-  const m = String((it && it.points) || '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(a|up|exp|pt|p)\b/i);
+  const m = String((it && it.points) || '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(a|up|exp|pt|p|k)\b/i);
   if (!m) return null;
   const n = +m[1], u = m[2].toLowerCase(), s = it.site;
   if (u === 'a') return n * r.m3_a;
   if (u === 'up') return n * r.carenet_up;
   if (u === 'exp') return n * r.nikkei_exp;
+  if (u === 'k') return n * r.hokuto_k;
   if (s === 'm3') return n * r.m3_p;
   if (s === 'medpeer') return n * r.medpeer_pt;
   return n * (r[s + '_pt'] || 1);
@@ -660,7 +661,7 @@ function webinarSec(w, today, rates) {
     '<div class="disc">予約済みの講演会。昼11:45・夜17:45のタスクが自動で再生する。</div>');
 }
 // 医療サイトのポイント（medsites: points＝残高と日々の増分、log＝その日の作業）。ホームは1行＋ボタン（純粋関数）
-const MED_NAME = { m3: 'm3.com', medpeer: 'MedPeer', carenet: 'CareNet', nikkei: '日経メディカル', plamed: 'プラメド' };
+const MED_NAME = { m3: 'm3.com', medpeer: 'MedPeer', carenet: 'CareNet', nikkei: '日経メディカル', plamed: 'プラメド', hokuto: 'HOKUTO' };
 const yen = v => (typeof v === 'number' ? '約' + Math.round(v).toLocaleString('ja-JP') + '円' : '—');
 function medSec(m, today) {
   if (!m || (!m.points && !m.log)) return '';
@@ -675,7 +676,7 @@ function medSec(m, today) {
   return sec('💰 医療サイト', null, head + line + '<button type="button" class="ghost" data-act="med">📊 詳しく見る</button>');
 }
 // 直近30日に獲得したポイントの合計（サイトごとに交換に使えるポイント数と円）（純粋関数）
-const MED_UNIT = { m3: 'p', medpeer: 'pt', carenet: 'pt', nikkei: 'pt', plamed: 'pt' };
+const MED_UNIT = { m3: 'p', medpeer: 'pt', carenet: 'pt', nikkei: 'pt', plamed: 'pt', hokuto: 'P' };
 function medMonth30(m) {
   if (!m) return '';
   const rows = Object.keys(MED_NAME).filter(k => m.sites && m.sites[k]).map(k => {
@@ -735,7 +736,7 @@ function keepViewScroll(fn) {
   if (n) n.scrollTop = y;
 }
 // 講演会のカレンダー（今日から7日）。マスに「時刻＋サイト」、押した日の一覧を下に。今日は視聴結果も（純粋関数）
-const MED_SHORT = { m3: 'm3', carenet: 'CN', nikkei: '日経', medpeer: 'MP', plamed: 'PM' };
+const MED_SHORT = { m3: 'm3', carenet: 'CN', nikkei: '日経', medpeer: 'MP', plamed: 'PM', hokuto: 'HK' };
 function medCalDays(w, watched, today) {
   const items = (w && Array.isArray(w.items) ? w.items : []).filter(it => it && it.title);
   const key = x => [x.site || '', x.start || '', x.title].join('|');
@@ -781,7 +782,7 @@ function medCal(w, watched, today, pick, rates) {
       '<br><span class="meta">' + esc(WEBINAR_SITE[it.site] || it.site || '') + (it.points ? '・' + esc(it.points) : '') + (it.new ? '・今朝予約' : '') + '</span>' +
       (sel === today ? '<br><span class="meta">' + (it.result ? '✅ ' + esc((it.slot ? it.slot + '：' : '') + it.result) : 'まだ（昼11:45・夜17:45のタスクが再生）') + '</span>' : '') + '</span></div>';
   });
-  return h + '</div><div class="disc">💰＝1件' + WEB_HI + '円以上（太字は' + WEB_MID + '円以上）。円はポイントを交換したときの目安で、m3の「最大○a」は満額の場合。一覧は単価の高い順。m3＝m3.com・CN＝ケアネット・日経＝日経メディカル。</div>';
+  return h + '</div><div class="disc">💰＝1件' + WEB_HI + '円以上（太字は' + WEB_MID + '円以上）。円はポイントを交換したときの目安で、m3の「最大○a」は満額の場合。一覧は単価の高い順。m3＝m3.com・CN＝ケアネット・日経＝日経メディカル・HK＝HOKUTO。</div>';
 }
 // 研究のデータ集め（aqua.json）。作業日（火・水）は今日の症例、ほかの日は1行だけ。期限（until）を過ぎたら出さない（純粋関数）
 function aquaDow(today) { const p = String(today).split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay(); }

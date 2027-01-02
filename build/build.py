@@ -441,7 +441,7 @@ def load_sales(path):
 
 # ---------- 予約した講演会（医療サイト） ----------
 
-WEBINAR_SITES = ("m3", "carenet", "nikkei", "medpeer")
+WEBINAR_SITES = ("m3", "carenet", "nikkei", "medpeer", "hokuto")
 
 
 def load_webinars(path):
@@ -468,7 +468,7 @@ def load_webinars(path):
 
 # ---------- 医療サイトのポイント（💰 ページ） ----------
 
-MED_SITES = ("m3", "medpeer", "carenet", "nikkei", "plamed")
+MED_SITES = ("m3", "medpeer", "carenet", "nikkei", "plamed", "hokuto")
 
 
 def _num(x):

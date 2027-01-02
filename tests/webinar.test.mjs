@@ -24,3 +24,10 @@ test('無い日・データ無しは欄を出さない', () => {
   assert.equal(app.webinarSec(null, '2026-12-15'), '');
   assert.equal(app.webinarSec({ items: 'x' }, '2026-12-15'), '');
 });
+
+test('HOKUTO：ナレッジ（k）は2つで1円の目安', () => {
+  assert.equal(app.webinarYen({ site: 'hokuto', points: '400k' }), 200);
+  const h = app.webinarSec({ items: [{ date: '2026-12-15', start: '18:30', site: 'hokuto', title: '小線源', points: '400k' }] }, '2026-12-15');
+  assert.match(h, /約200円/);
+  assert.match(h, /HOKUTO・400k/);
+});
